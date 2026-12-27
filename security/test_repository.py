@@ -39,6 +39,17 @@ class RepositoryBoundary(unittest.TestCase):
     def test_untrusted_path_rejected(self):
         self.assertTrue(self.report(('100644','../outside'))['violations'])
         self.assertTrue(self.report(('100644','bad\nname'))['violations'])
+    def test_expanded_manifest_inventory_and_scanner_config_guard(self):
+        rows=[self.put('go.work'),self.put('pom.xml'),self.put('nested/requirements-prod.txt'),self.put('package.blood'),self.put('WORKSPACE'),self.put('demo.csproj')]
+        r=self.report(*rows)
+        self.assertEqual(set(r['manifest_ecosystems']),{'go','jvm','python','blood','bazel','dotnet'})
+        self.assertTrue(r['violations'])
+        for name in ['.grype.yaml','nested/.grype/config.yaml','.syft.yml','.semgrepignore','.gitleaks.toml']:
+            self.assertTrue(self.report(self.put(name))['violations'])
+    def test_explicit_python_and_unsupported_source_scope(self):
+        r=self.report(self.put('security/check.py'),self.put('native/adapter.c'),self.put('src/main.blood'))
+        self.assertEqual(r['python_sast_targets'],['security/check.py'])
+        self.assertEqual(r['unsupported_code_paths'],['native/adapter.c','src/main.blood'])
     def test_missing_tracked_file_rejected(self):
         self.assertTrue(self.report(('100644','missing'))['violations'])
 

@@ -18,6 +18,39 @@ MANIFEST_NAMES = frozenset({
     'uv.lock', 'poetry.lock', 'setup.py', 'setup.cfg', 'Dockerfile', 'Containerfile',
     'requirements.txt', 'requirements-dev.txt',
 })
+# Explicitly recognized paths are inventory candidates, not proof of scanner coverage.
+ECOSYSTEM_MANIFESTS = {
+    'blood': {'package.blood', 'package.lock', 'workspace.blood'},
+    'bazel': {'MODULE.bazel', 'MODULE.bazel.lock', 'WORKSPACE', 'WORKSPACE.bazel', 'BUILD', 'BUILD.bazel', '.bazelversion', '.bazelrc'},
+    'cargo': {'Cargo.toml', 'Cargo.lock'},
+    'go': {'go.mod', 'go.sum', 'go.work', 'go.work.sum'},
+    'npm': {'package.json', 'package-lock.json', 'npm-shrinkwrap.json', 'yarn.lock', 'pnpm-lock.yaml', 'bun.lock', 'bun.lockb'},
+    'python': {'pyproject.toml', 'Pipfile', 'Pipfile.lock', 'uv.lock', 'poetry.lock', 'setup.py', 'setup.cfg', 'requirements.txt', 'requirements-dev.txt', 'constraints.txt'},
+    'container': {'Dockerfile', 'Containerfile', 'docker-compose.yml', 'compose.yaml', 'compose.yml'},
+    'jvm': {'pom.xml', 'build.gradle', 'build.gradle.kts', 'settings.gradle', 'settings.gradle.kts', 'gradle.lockfile', 'libs.versions.toml'},
+    'dotnet': {'packages.config', 'packages.lock.json', 'Directory.Packages.props', 'NuGet.Config'},
+    'ruby': {'Gemfile', 'Gemfile.lock', 'gems.rb', 'gems.locked'},
+    'php': {'composer.json', 'composer.lock'},
+    'swift': {'Package.swift', 'Package.resolved'},
+    'other': {'CPANfile', 'cpanfile', 'mix.exs', 'mix.lock', 'pubspec.yaml', 'pubspec.lock', 'flake.nix', 'flake.lock', 'conanfile.txt', 'conanfile.py', 'vcpkg.json', 'CMakeLists.txt', 'Makefile'},
+}
+SCANNER_CONFIG_FILES = {'.gitleaks.toml', '.gitleaksignore', '.semgrepignore', '.grype.yaml', '.grype.yml', '.syft.yaml', '.syft.yml'}
+def manifest_ecosystem(p: PurePosixPath) -> str | None:
+    for ecosystem, names in ECOSYSTEM_MANIFESTS.items():
+        if p.name in names:
+            return ecosystem
+    if p.suffix == '.bzl':
+        return 'bazel'
+    if (p.name.startswith(('requirements-', 'constraints-')) and p.suffix == '.txt'):
+        return 'python'
+    if p.suffix in {'.csproj', '.fsproj', '.vbproj'}:
+        return 'dotnet'
+    if p.name.startswith(('Dockerfile.', 'Containerfile.')):
+        return 'container'
+    if p.name in MANIFEST_NAMES or p.name.endswith('.lock'):
+        return 'unknown'
+    return None
+
 NATIVE_SUFFIXES = frozenset({'.rs', '.blood', '.rattle'})
 FORBIDDEN_SUFFIXES = frozenset({'.key', '.pem', '.p12', '.pfx', '.jks', '.keystore', '.gguf', '.safetensors', '.db', '.sqlite', '.sqlite3', '.glb', '.zip', '.gz', '.exe', '.dll', '.so', '.dylib'})
 
@@ -30,6 +63,9 @@ def inventory(root: Path, tracked: list[tuple[str, str]], policy: dict) -> dict:
     """Inventory only names/hashes, not file contents, and never follow a symlink."""
     manifest_hashes: dict[str, str] = {}
     native_sources: list[str] = []
+    ecosystem_paths: dict[str, list[str]] = {}
+    python_sources: list[str] = []
+    unsupported_code: list[str] = []
     identified: dict[str, str] = {}
     violations: list[str] = []
     for mode, name in sorted(tracked):
@@ -47,6 +83,8 @@ def inventory(root: Path, tracked: list[tuple[str, str]], policy: dict) -> dict:
         if p.suffix.lower() in FORBIDDEN_SUFFIXES or p.name.lower() in {'.env', 'id_rsa', 'id_ed25519', 'credentials.json'}:
             violations.append(f'forbidden binary/credential-like path: {name}')
             continue
+        if p.name in SCANNER_CONFIG_FILES or any(x in ('.grype','.syft') for x in p.parts):
+            violations.append(f'unreviewed scanner config path: {name}')
         content = f.read_bytes()
         if b'\x00' in content or len(content) > 2_000_000:
             violations.append(f'non-text or oversized tracked file: {name}')
@@ -57,8 +95,14 @@ def inventory(root: Path, tracked: list[tuple[str, str]], policy: dict) -> dict:
             violations.append(f'non-UTF8 tracked file: {name}')
             continue
         identified[name] = digest(content)
-        if p.name in MANIFEST_NAMES or p.name.startswith('requirements-') and p.suffix == '.txt' or p.name.endswith('.lock') or p.suffix == '.bzl':
+        ecosystem = manifest_ecosystem(p)
+        if ecosystem is not None:
             manifest_hashes[name] = identified[name]
+            ecosystem_paths.setdefault(ecosystem, []).append(name)
+        if p.suffix.lower() == '.py':
+            python_sources.append(name)
+        elif p.suffix.lower() in {'.rs','.rattle','.blood','.c','.h','.cpp','.hpp','.cc','.sh','.bash','.js','.ts','.tsx','.jsx','.go','.java','.kt','.swift','.rb','.php','.cs','.ps1','.lua','.pl','.bzl'} and name not in manifest_hashes:
+            unsupported_code.append(name)
         if p.suffix.lower() in NATIVE_SUFFIXES and name not in manifest_hashes:
             native_sources.append(name)
     if manifest_hashes != policy['reviewed_manifests']:
@@ -66,9 +110,12 @@ def inventory(root: Path, tracked: list[tuple[str, str]], policy: dict) -> dict:
     if native_sources and not policy['native_sources_reviewed']:
         violations.append('new native source requires a separate compiler/proof/lint/native test gate review; this source inventory cannot attest native execution')
     return {
-        'schema': 1,
+        'schema': 2,
         'tracked_files': identified,
         'manifest_sha256': manifest_hashes,
+        'manifest_ecosystems': ecosystem_paths,
+        'python_sast_targets': python_sources,
+        'unsupported_code_paths': unsupported_code,
         'native_sources': native_sources,
         'compiler_declared_reference_only': policy['compiler_reference'],
         'compiler_executed': False,
