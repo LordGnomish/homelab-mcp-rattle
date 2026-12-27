@@ -1,0 +1,121 @@
+name: Public source quality baseline
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  source-quality:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Source and dependency manifest inventory (not a native build)
+        shell: bash
+        run: |
+          set -euo pipefail
+          evidence="$RUNNER_TEMP/public-quality-evidence"
+          mkdir -p "$evidence/source"
+          PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s security -p 'test_*.py' -v
+          PYTHONDONTWRITEBYTECODE=1 python3 security/check_repository.py --output "$evidence/source-inventory.json"
+          git rev-parse HEAD > "$evidence/source-commit.txt"
+          git archive --format=tar HEAD | tar -xf - -C "$evidence/source"
+          printf '{}\n' > "$RUNNER_TEMP/public-syft-config.yaml"
+      - name: Redacted secret scan (history and tracked checkout)
+        shell: bash
+        run: |
+          set -euo pipefail
+          image=ghcr.io/gitleaks/gitleaks@sha256:b109bc5f8f76a38196a3e413704fc5b9e3c32360bce4e4b603bd6f45b3721dbb
+          common=(--rm --platform linux/amd64 --network none --read-only --cap-drop ALL --security-opt no-new-privileges --pids-limit 128 --memory 1g -e HOME=/tmp -e GIT_CONFIG_COUNT=1 -e GIT_CONFIG_KEY_0=safe.directory -e GIT_CONFIG_VALUE_0=/src --tmpfs /tmp:rw,nosuid,nodev,size=128m -v "$GITHUB_WORKSPACE:/src:ro" -w /src)
+          docker run "${common[@]}" "$image" version
+          docker run "${common[@]}" "$image" git --redact=100 --no-banner --exit-code=1 --log-opts='--all HEAD' /src
+          docker run "${common[@]}" "$image" dir --redact=100 --no-banner --exit-code=1 /src
+      - name: Python SAST only (checked-in supported-language rules)
+        shell: bash
+        run: |
+          set -euo pipefail
+          image=semgrep/semgrep@sha256:0c0fe9fef107f51e1f5b14be4214f6763da376af817efef17e30a859671dbdf9
+          common=(--rm --platform linux/amd64 --network none --read-only --cap-drop ALL --security-opt no-new-privileges --pids-limit 256 --memory 2g -e HOME=/tmp -e XDG_CACHE_HOME=/tmp -e SEMGREP_SETTINGS_FILE=/tmp/semgrep.yml -e PYTHONDONTWRITEBYTECODE=1 --tmpfs /tmp:rw,nosuid,nodev,size=256m -v "$GITHUB_WORKSPACE:/src:ro" -w /src --entrypoint semgrep)
+          docker run "${common[@]}" "$image" --version
+          evidence="$RUNNER_TEMP/public-quality-evidence"
+          count=$(python3 -c 'import json,sys; print(len(json.load(open(sys.argv[1]))["python_sast_targets"]))' "$evidence/source-inventory.json")
+          if [ "$count" -eq 0 ]; then
+            python3 -I security/check_coverage.py sast "$evidence/source-inventory.json" - "$evidence/sast-scope.json"
+          else
+            # Keep raw matched source out of logs/artifacts; gate on structured result and exact target paths.
+            scan=$(mktemp "$RUNNER_TEMP/semgrep.XXXXXX")
+            trap 'rm -f "$scan"' EXIT
+            docker run "${common[@]}" "$image" scan --config /src/security/semgrep.yml --strict --error --metrics=off --disable-version-check --disable-nosem --no-git-ignore --include='*.py' --json /src > "$scan"
+            python3 -I security/check_coverage.py sast "$evidence/source-inventory.json" "$scan" "$evidence/sast-scope.json"
+          fi
+      - name: Source SBOM only (not compiler or runtime SBOM)
+        env:
+          SYFT_JAVASCRIPT_INCLUDE_DEV_DEPENDENCIES: "true"
+          SYFT_JAVASCRIPT_SEARCH_REMOTE_LICENSES: "false"
+        uses: anchore/sbom-action@dfcb83b97731532d72be422cbc51ee64adb6fd56
+        with:
+          path: ${{ runner.temp }}/public-quality-evidence/source
+          format: cyclonedx-json
+          output-file: ${{ runner.temp }}/public-quality-evidence/source.cdx.json
+          syft-version: v1.58.0
+          config: ${{ runner.temp }}/public-syft-config.yaml
+          upload-artifact: "false"
+          upload-release-assets: "false"
+          dependency-snapshot: "false"
+      - name: Validate source SBOM, determine SCA applicability
+        shell: bash
+        run: |
+          set -euo pipefail
+          evidence="$RUNNER_TEMP/public-quality-evidence"
+          python3 -I security/check_coverage.py sca "$evidence/source-inventory.json" "$evidence/source.cdx.json" "$evidence/sca-scope.json"
+      - name: Source dependency vulnerability scan when components exist
+        shell: bash
+        run: |
+          set -euo pipefail
+          evidence="$RUNNER_TEMP/public-quality-evidence"
+          count=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["component_count"])' "$evidence/sca-scope.json")
+          if [ "$count" -eq 0 ]; then
+            printf '%s\n' 'No inventoried dependency components; see sca-scope.json for applicability or HOLD. Not a clean runtime scan.' | tee "$evidence/sca-status.txt"
+            exit 0
+          fi
+          tmp=$(mktemp -d "$RUNNER_TEMP/grype.XXXXXX")
+          archive="$tmp/grype.tar.gz"
+          curl --fail --location --silent --show-error --proto '=https' --proto-redir '=https' --max-time 180 --output "$archive" https://github.com/anchore/grype/releases/download/v0.124.0/grype_0.124.0_linux_amd64.tar.gz
+          printf '%s  %s\n' eac3d7bfde660dcf286c32da3e470e1dd957fe5fe31bf4b32967587b35fb28fe "$archive" | sha256sum --check | tee "$evidence/grype-archive-check.txt"
+          tar -xzf "$archive" -C "$tmp" grype
+          test -x "$tmp/grype"
+          # Run outside the repository with an explicit neutral config; no PR defaults.
+          printf '{}\n' > "$tmp/grype.yaml"
+          cd "$tmp"
+          "$tmp/grype" --config "$tmp/grype.yaml" version | tee "$evidence/grype-version.txt"
+          export GRYPE_DB_CACHE_DIR="$tmp/db"
+          "$tmp/grype" --config "$tmp/grype.yaml" db update
+          "$tmp/grype" --config "$tmp/grype.yaml" db status | tee "$evidence/grype-db-status.txt"
+          "$tmp/grype" --config "$tmp/grype.yaml" "sbom:$evidence/source.cdx.json" --fail-on high -o json > "$evidence/source-vulnerabilities.json"
+          printf '%s\n' 'Source SBOM scan passed high/critical threshold; native/installed runtime coverage not established.' | tee "$evidence/sca-status.txt"
+      - name: Native and DAST scope statement
+        shell: bash
+        run: |
+          set -euo pipefail
+          printf '%s\n' 'Native SAST/proof/lint/build not run by this lane; native promotion needs its own pinned compiler gate.' 'DAST not applicable: no actual localhost HTTP server in this source-only gate.' > "$RUNNER_TEMP/public-quality-evidence/scope.txt"
+          cd "$RUNNER_TEMP/public-quality-evidence"
+          sha256sum source-inventory.json source-commit.txt source.cdx.json sca-scope.json sast-scope.json sca-status.txt scope.txt > SHA256SUMS
+          sha256sum --check SHA256SUMS
+          python3 -c 'import json; d=json.load(open("sca-scope.json")); assert d["sca_status"] in ("scan_required", "not_applicable_no_inventoried_components"), "Manifest ecosystem coverage HOLD"'
+      - name: Upload source-only quality evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: public-source-quality-${{ github.sha }}
+          path: |
+            ${{ runner.temp }}/public-quality-evidence/*.json
+            ${{ runner.temp }}/public-quality-evidence/*.txt
+            ${{ runner.temp }}/public-quality-evidence/SHA256SUMS
+          retention-days: 7
+          if-no-files-found: warn
