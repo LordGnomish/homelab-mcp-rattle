@@ -26,6 +26,7 @@ jobs:
           PYTHONDONTWRITEBYTECODE=1 python3 security/check_repository.py --output "$evidence/source-inventory.json"
           git rev-parse HEAD > "$evidence/source-commit.txt"
           git archive --format=tar HEAD | tar -xf - -C "$evidence/source"
+          python3 -I security/check_coverage.py archive "$evidence/source-inventory.json" "$evidence/source" "$evidence/archive-scope.json"
           printf '{}\n' > "$RUNNER_TEMP/public-syft-config.yaml"
       - name: Redacted secret scan (history and tracked checkout)
         shell: bash
@@ -105,7 +106,7 @@ jobs:
           set -euo pipefail
           printf '%s\n' 'Native SAST/proof/lint/build not run by this lane; native promotion needs its own pinned compiler gate.' 'DAST not applicable: no actual localhost HTTP server in this source-only gate.' > "$RUNNER_TEMP/public-quality-evidence/scope.txt"
           cd "$RUNNER_TEMP/public-quality-evidence"
-          sha256sum source-inventory.json source-commit.txt source.cdx.json sca-scope.json sast-scope.json sca-status.txt scope.txt > SHA256SUMS
+          sha256sum source-inventory.json source-commit.txt archive-scope.json source.cdx.json sca-scope.json sast-scope.json sca-status.txt scope.txt > SHA256SUMS
           sha256sum --check SHA256SUMS
           python3 -c 'import json; d=json.load(open("sca-scope.json")); assert d["sca_status"] in ("scan_required", "not_applicable_no_inventoried_components"), "Manifest ecosystem coverage HOLD"'
       - name: Upload source-only quality evidence
