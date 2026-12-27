@@ -1,0 +1,74 @@
+{
+  "source_commit": "975519c139b3dd1c315767230f5d208bd7bd2100",
+  "source_files": {
+    "crates/adguard-mcp/src/tools.rs": {
+      "sha256": "57cbcaeb5a191a02d04300352d73ec941a8dfb1058767a3e630a59408307b601",
+      "git_blob": "af87b09db7b4ad942b4b669ace6f95b0a9f9841a"
+    },
+    "crates/adguard-mcp/src/client.rs": {
+      "sha256": "245603da0ec3375e4cef3a9e28f5c6c38149255539741117da0daf64d47637ba",
+      "git_blob": "0030e63f6a6f87187874c1bbb89c45ad41cf4f78"
+    },
+    "crates/adguard-mcp/src/main.rs": {
+      "sha256": "a30df70b3a684f0c2c1e77299315366c0eb85bf5655ef8bf2261728f04fdb591",
+      "git_blob": "75f2eb44e8d789c5b24e9f4f387bf65bf667f140"
+    },
+    "crates/mcp-core/src/project.rs": {
+      "sha256": "4c0c8509aae5d8522cc21c88b80d8c01e88a5008870ff87221f80ca73999f5a1",
+      "git_blob": "d40c392001f8b557cbb695959a4d6e07679cd121"
+    },
+    "crates/mcp-core/src/project/result.rs": {
+      "sha256": "f8f78daecad571cf8788f9471a82fdb0c3b68da2acf30364fcf9c70a1b3cccaa",
+      "git_blob": "26f28906de4817f38926593da5aa9d605cf40bb6"
+    }
+  },
+  "tools": [
+    {
+      "service": "adguard-mcp",
+      "name": "list_rewrites",
+      "description": "List all configured AdGuard Home DNS rewrite rules.",
+      "annotation_kind": "read_only",
+      "source": "crates/adguard-mcp/src/tools.rs",
+      "line": 296,
+      "source_sha256": "57cbcaeb5a191a02d04300352d73ec941a8dfb1058767a3e630a59408307b601",
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "source_git_blob": "af87b09db7b4ad942b4b669ace6f95b0a9f9841a",
+      "native_parity": {
+        "Rattle": "missing",
+        "Blood": "missing"
+      },
+      "registry_condition": "always registered; visible according to read-only switch",
+      "default_visible": true,
+      "test_source_name_references": [
+        {
+          "path": "crates/adguard-mcp/src/main.rs",
+          "test": "registers_all_11_tools_and_executes_read_tools",
+          "line": 131
+        },
+        {
+          "path": "crates/adguard-mcp/src/main.rs",
+          "test": "a_web_page_is_an_error",
+          "line": 331
+        },
+        {
+          "path": "crates/adguard-mcp/src/main.rs",
+          "test": "read_tools_show_their_fields_and_no_secret",
+          "line": 344
+        }
+      ],
+      "semantic_seed_fixture_ids": [],
+      "semantic_replay_status": "not yet staged; source tests/gates awaiting fixture extraction and exact upstream equivalence"
+    }
+  ],
+  "synthetic_only": true
+}
