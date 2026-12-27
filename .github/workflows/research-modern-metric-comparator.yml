@@ -1,0 +1,97 @@
+name: Modern Metrics MCP comparator (not hosted native Rattle)
+on:
+  pull_request:
+    branches: [main]
+    paths: ['research/modern-metric-fixture/**', '.github/workflows/research-modern-metric-comparator.yml']
+  push:
+    branches: ['prototype-rattle-*', main]
+    paths: ['research/modern-metric-fixture/**', '.github/workflows/research-modern-metric-comparator.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  rust-comparator-not-native-rattle:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Pinned input and Rust portability comparator (not native Rattle)
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(uname -m)" = x86_64
+          src="$GITHUB_WORKSPACE/research/modern-metric-fixture"
+          out="$RUNNER_TEMP/modern-metric-comparator"
+          mkdir -m700 "$out"
+          evidence="$out/evidence"
+          mkdir "$evidence" "$out/schemas" "$out/upstream-schema"
+          cd "$src"
+          sha256sum --check SHA256SUMS | tee "$evidence/source-check.txt"
+          cp process_conformance.py extra_checks.py requirements.lock "$out/"
+          cp schemas/metric-catalog-1.0.schema.json "$out/schemas/"
+          {
+            git rev-parse HEAD
+            rustc --version --verbose
+            printf '%s\n' 'Rust comparator only; no hosted native Rattle or proof claim.'
+          } | tee "$evidence/identity.txt"
+          rustc --edition=2021 -D warnings "$src/src/main.rs" -o "$out/modern-rattle"
+          file "$out/modern-rattle" | tee "$evidence/comparator-file.txt"
+          grep -Eq 'ELF 64-bit LSB (pie )?executable, x86-64' "$evidence/comparator-file.txt"
+          sha256sum "$out/modern-rattle" | tee "$evidence/comparator-sha256.txt"
+          cd "$out"
+          upstream=b1d8a2dd799a7a23f3d86f7d4bd932cc6a17dd81
+          base="https://raw.githubusercontent.com/modelcontextprotocol/modelcontextprotocol/$upstream"
+          curl --fail --location --silent --show-error --proto '=https' --proto-redir '=https' --max-time 120 --output upstream-schema/official-schema.json "$base/schema/2026-07-28/schema.json"
+          curl --fail --location --silent --show-error --proto '=https' --proto-redir '=https' --max-time 120 --output upstream-schema/LICENSE "$base/LICENSE"
+          {
+            printf '%s\n' "$upstream"
+            test "$(git hash-object upstream-schema/official-schema.json)" = 8a01abf6dc71251bc156a35a57050dc90e296cd7
+            test "$(git hash-object upstream-schema/LICENSE)" = 4a93985763241755401a10678395303de4e720ba
+            printf '%s  %s\n' 5f1f428cc8902fd3c3ecacf35dba3c1befe968a37767cc5e25d035764981f039 upstream-schema/official-schema.json 0382b0057770ca05e9c350a50aa3b1c1fea84da0bc81d723bf00b9aa841be58a upstream-schema/LICENSE | sha256sum --check
+            grep -Fq 'All new code and specification contributions to the project are licensed under Apache-2.0.' upstream-schema/LICENSE
+            printf '%s\n' 'MCP 2026-07-28 pinned public schema and license provenance verified; upstream files not published'
+          } | tee "$evidence/oracle-check.txt"
+          /usr/bin/python3 -c 'import sys; assert sys.implementation.name=="cpython" and sys.version_info[:2]==(3,14),sys.version'
+          /usr/bin/python3 -m venv "$out/validator"
+          py="$out/validator/bin/python"
+          "$py" -m pip --isolated --disable-pip-version-check install --index-url https://pypi.org/simple --no-cache-dir --require-hashes --only-binary=:all: -r requirements.lock
+          "$py" -m pip --isolated --disable-pip-version-check check
+          "$py" -m pip --isolated --disable-pip-version-check freeze | tee "$evidence/validator.txt"
+      - name: Actual synthetic process comparator tests in disconnected namespace
+        shell: bash
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/modern-metric-comparator"
+          evidence="$out/evidence"
+          py="$out/validator/bin/python"
+          # Root only sets up namespace and drops privilege before running PR code.
+          # No credentials or host-network fallback. Loopback is deliberately down.
+          sudo --non-interactive unshare --net -- bash -euo pipefail -c '
+            test "$(ip -o link show | wc -l)" -eq 1
+            ip -o link show lo | grep -Eq "state DOWN"
+            test -z "$(ip -4 route show default)"
+            test -z "$(ip -6 route show default)"
+            printf "%s\n" "Disposable test namespace: loopback down; IPv4/IPv6 default routes absent"
+            runuser -u "$1" -- env -i PATH=/usr/bin:/bin LANG=C.UTF-8 timeout 30s "$2" -I "$3/process_conformance.py"
+            exec runuser -u "$1" -- env -i PATH=/usr/bin:/bin LANG=C.UTF-8 timeout 30s "$2" -I "$3/extra_checks.py"
+          ' _ "$(id -un)" "$py" "$out" | tee "$evidence/conformance.txt"
+          python3 - "$evidence/conformance.txt" <<'PY_RESULTS'
+          import json,pathlib,sys
+          lines=pathlib.Path(sys.argv[1]).read_text().splitlines()
+          if len(lines)!=3 or lines[0]!='Disposable test namespace: loopback down; IPv4/IPv6 default routes absent':
+              raise SystemExit('modern metric isolation evidence missing')
+          expected={'protocol':'2026-07-28','processes':2,'responses':35,'official_response_schema_validations':35,'synthetic_provider_calls':6,'actual_network_calls':0,'failures':[]}
+          if json.loads(lines[1])!=expected or json.loads(lines[2])!={'cli_denials':3,'registry_schema_exact':True,'synthetic_provider_calls':0,'failures':[]}:
+              raise SystemExit('modern metric comparator conformance gate mismatch')
+          PY_RESULTS
+          echo 'Comparator only; hosted native Rattle and proof are not established by this workflow.'
+      - name: Preserve comparator evidence (not compiler binary or upstream schema)
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: rattle-modern-metric-comparator-${{ github.sha }}
+          path: ${{ runner.temp }}/modern-metric-comparator/evidence/
+          if-no-files-found: warn
+          retention-days: 7
