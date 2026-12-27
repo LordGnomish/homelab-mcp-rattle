@@ -1,0 +1,746 @@
+#![targets("x86_64-linux")]
+use admission::{AdmissionFacts,admission_reason};
+// Externally verified provider-bound evidence only. Hybrid admission is not PQ signature certification.
+#[derive(Copy, Clone)]
+pub struct PqFacts {
+    pub verified_provider: bool,
+    pub identity: bool,
+    pub current_policy: bool,
+    pub binding: bool,
+    pub fresh: bool,
+    pub replayed: bool,
+    pub tls_version: u32,
+    pub group: u32,
+    pub profile: u32,
+    pub peer_signature: u32,
+}
+pub fn pqc_service_reason(f:PqFacts)->u8 {
+    if !f.verified_provider || !f.identity || !f.current_policy || !f.binding || !f.fresh || f.replayed { return 1; }
+    if f.profile != 1 { return 2; }
+    if f.tls_version != 772 { return 3; }
+    if f.group != 1 { return 4; }
+    if f.peer_signature != 1 && f.peer_signature != 2 { return 5; }
+    return 0;
+}
+pub fn secure_service_admission(p:PqFacts,a:AdmissionFacts)->u8 {
+    let v=pqc_service_reason(p);
+    if v==1{return 101;}
+    if v==2{return 102;}
+    if v==3{return 103;}
+    if v==4{return 104;}
+    if v!=0{return 105;}
+    return admission_reason(a);
+}
+
+#[test]
+fn pqc_mask_0() {
+    assert!(pqc_service_reason(PqFacts { verified_provider: false, identity: false, current_policy: false, binding: false, fresh: false, replayed: false, tls_version: 772, group: 1, profile: 1, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: false, identity: false, current_policy: false, binding: false, fresh: false, replayed: false, tls_version: 772, group: 1, profile: 1, peer_signature: 2 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: false, identity: false, current_policy: false, binding: false, fresh: false, replayed: false, tls_version: 772, group: 1, profile: 0, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: false, identity: false, current_policy: false, binding: false, fresh: false, replayed: false, tls_version: 772, group: 1, profile: 7, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: false, identity: false, current_policy: false, binding: false, fresh: false, replayed: false, tls_version: 771, group: 1, profile: 1, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: false, identity: false, current_policy: false, binding: false, fresh: false, replayed: false, tls_version: 772, group: 2, profile: 1, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: false, identity: false, current_policy: false, binding: false, fresh: false, replayed: false, tls_version: 772, group: 1, profile: 1, peer_signature: 0 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: false, identity: false, current_policy: false, binding: false, fresh: false, replayed: false, tls_version: 772, group: 1, profile: 1, peer_signature: 3 }) == 1);
+}
+#[test]
+fn pqc_mask_1() {
+    assert!(pqc_service_reason(PqFacts { verified_provider: true, identity: false, current_policy: false, binding: false, fresh: false, replayed: false, tls_version: 772, group: 1, profile: 1, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: true, identity: false, current_policy: false, binding: false, fresh: false, replayed: false, tls_version: 772, group: 1, profile: 1, peer_signature: 2 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: true, identity: false, current_policy: false, binding: false, fresh: false, replayed: false, tls_version: 772, group: 1, profile: 0, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: true, identity: false, current_policy: false, binding: false, fresh: false, replayed: false, tls_version: 772, group: 1, profile: 7, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: true, identity: false, current_policy: false, binding: false, fresh: false, replayed: false, tls_version: 771, group: 1, profile: 1, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: true, identity: false, current_policy: false, binding: false, fresh: false, replayed: false, tls_version: 772, group: 2, profile: 1, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: true, identity: false, current_policy: false, binding: false, fresh: false, replayed: false, tls_version: 772, group: 1, profile: 1, peer_signature: 0 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: true, identity: false, current_policy: false, binding: false, fresh: false, replayed: false, tls_version: 772, group: 1, profile: 1, peer_signature: 3 }) == 1);
+}
+#[test]
+fn pqc_mask_2() {
+    assert!(pqc_service_reason(PqFacts { verified_provider: false, identity: true, current_policy: false, binding: false, fresh: false, replayed: false, tls_version: 772, group: 1, profile: 1, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: false, identity: true, current_policy: false, binding: false, fresh: false, replayed: false, tls_version: 772, group: 1, profile: 1, peer_signature: 2 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: false, identity: true, current_policy: false, binding: false, fresh: false, replayed: false, tls_version: 772, group: 1, profile: 0, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: false, identity: true, current_policy: false, binding: false, fresh: false, replayed: false, tls_version: 772, group: 1, profile: 7, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: false, identity: true, current_policy: false, binding: false, fresh: false, replayed: false, tls_version: 771, group: 1, profile: 1, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: false, identity: true, current_policy: false, binding: false, fresh: false, replayed: false, tls_version: 772, group: 2, profile: 1, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: false, identity: true, current_policy: false, binding: false, fresh: false, replayed: false, tls_version: 772, group: 1, profile: 1, peer_signature: 0 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: false, identity: true, current_policy: false, binding: false, fresh: false, replayed: false, tls_version: 772, group: 1, profile: 1, peer_signature: 3 }) == 1);
+}
+#[test]
+fn pqc_mask_3() {
+    assert!(pqc_service_reason(PqFacts { verified_provider: true, identity: true, current_policy: false, binding: false, fresh: false, replayed: false, tls_version: 772, group: 1, profile: 1, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: true, identity: true, current_policy: false, binding: false, fresh: false, replayed: false, tls_version: 772, group: 1, profile: 1, peer_signature: 2 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: true, identity: true, current_policy: false, binding: false, fresh: false, replayed: false, tls_version: 772, group: 1, profile: 0, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: true, identity: true, current_policy: false, binding: false, fresh: false, replayed: false, tls_version: 772, group: 1, profile: 7, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: true, identity: true, current_policy: false, binding: false, fresh: false, replayed: false, tls_version: 771, group: 1, profile: 1, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: true, identity: true, current_policy: false, binding: false, fresh: false, replayed: false, tls_version: 772, group: 2, profile: 1, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: true, identity: true, current_policy: false, binding: false, fresh: false, replayed: false, tls_version: 772, group: 1, profile: 1, peer_signature: 0 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: true, identity: true, current_policy: false, binding: false, fresh: false, replayed: false, tls_version: 772, group: 1, profile: 1, peer_signature: 3 }) == 1);
+}
+#[test]
+fn pqc_mask_4() {
+    assert!(pqc_service_reason(PqFacts { verified_provider: false, identity: false, current_policy: true, binding: false, fresh: false, replayed: false, tls_version: 772, group: 1, profile: 1, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: false, identity: false, current_policy: true, binding: false, fresh: false, replayed: false, tls_version: 772, group: 1, profile: 1, peer_signature: 2 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: false, identity: false, current_policy: true, binding: false, fresh: false, replayed: false, tls_version: 772, group: 1, profile: 0, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: false, identity: false, current_policy: true, binding: false, fresh: false, replayed: false, tls_version: 772, group: 1, profile: 7, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: false, identity: false, current_policy: true, binding: false, fresh: false, replayed: false, tls_version: 771, group: 1, profile: 1, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: false, identity: false, current_policy: true, binding: false, fresh: false, replayed: false, tls_version: 772, group: 2, profile: 1, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: false, identity: false, current_policy: true, binding: false, fresh: false, replayed: false, tls_version: 772, group: 1, profile: 1, peer_signature: 0 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: false, identity: false, current_policy: true, binding: false, fresh: false, replayed: false, tls_version: 772, group: 1, profile: 1, peer_signature: 3 }) == 1);
+}
+#[test]
+fn pqc_mask_5() {
+    assert!(pqc_service_reason(PqFacts { verified_provider: true, identity: false, current_policy: true, binding: false, fresh: false, replayed: false, tls_version: 772, group: 1, profile: 1, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: true, identity: false, current_policy: true, binding: false, fresh: false, replayed: false, tls_version: 772, group: 1, profile: 1, peer_signature: 2 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: true, identity: false, current_policy: true, binding: false, fresh: false, replayed: false, tls_version: 772, group: 1, profile: 0, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: true, identity: false, current_policy: true, binding: false, fresh: false, replayed: false, tls_version: 772, group: 1, profile: 7, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: true, identity: false, current_policy: true, binding: false, fresh: false, replayed: false, tls_version: 771, group: 1, profile: 1, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: true, identity: false, current_policy: true, binding: false, fresh: false, replayed: false, tls_version: 772, group: 2, profile: 1, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: true, identity: false, current_policy: true, binding: false, fresh: false, replayed: false, tls_version: 772, group: 1, profile: 1, peer_signature: 0 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: true, identity: false, current_policy: true, binding: false, fresh: false, replayed: false, tls_version: 772, group: 1, profile: 1, peer_signature: 3 }) == 1);
+}
+#[test]
+fn pqc_mask_6() {
+    assert!(pqc_service_reason(PqFacts { verified_provider: false, identity: true, current_policy: true, binding: false, fresh: false, replayed: false, tls_version: 772, group: 1, profile: 1, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: false, identity: true, current_policy: true, binding: false, fresh: false, replayed: false, tls_version: 772, group: 1, profile: 1, peer_signature: 2 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: false, identity: true, current_policy: true, binding: false, fresh: false, replayed: false, tls_version: 772, group: 1, profile: 0, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: false, identity: true, current_policy: true, binding: false, fresh: false, replayed: false, tls_version: 772, group: 1, profile: 7, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: false, identity: true, current_policy: true, binding: false, fresh: false, replayed: false, tls_version: 771, group: 1, profile: 1, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: false, identity: true, current_policy: true, binding: false, fresh: false, replayed: false, tls_version: 772, group: 2, profile: 1, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: false, identity: true, current_policy: true, binding: false, fresh: false, replayed: false, tls_version: 772, group: 1, profile: 1, peer_signature: 0 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: false, identity: true, current_policy: true, binding: false, fresh: false, replayed: false, tls_version: 772, group: 1, profile: 1, peer_signature: 3 }) == 1);
+}
+#[test]
+fn pqc_mask_7() {
+    assert!(pqc_service_reason(PqFacts { verified_provider: true, identity: true, current_policy: true, binding: false, fresh: false, replayed: false, tls_version: 772, group: 1, profile: 1, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: true, identity: true, current_policy: true, binding: false, fresh: false, replayed: false, tls_version: 772, group: 1, profile: 1, peer_signature: 2 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: true, identity: true, current_policy: true, binding: false, fresh: false, replayed: false, tls_version: 772, group: 1, profile: 0, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: true, identity: true, current_policy: true, binding: false, fresh: false, replayed: false, tls_version: 772, group: 1, profile: 7, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: true, identity: true, current_policy: true, binding: false, fresh: false, replayed: false, tls_version: 771, group: 1, profile: 1, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: true, identity: true, current_policy: true, binding: false, fresh: false, replayed: false, tls_version: 772, group: 2, profile: 1, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: true, identity: true, current_policy: true, binding: false, fresh: false, replayed: false, tls_version: 772, group: 1, profile: 1, peer_signature: 0 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: true, identity: true, current_policy: true, binding: false, fresh: false, replayed: false, tls_version: 772, group: 1, profile: 1, peer_signature: 3 }) == 1);
+}
+#[test]
+fn pqc_mask_8() {
+    assert!(pqc_service_reason(PqFacts { verified_provider: false, identity: false, current_policy: false, binding: true, fresh: false, replayed: false, tls_version: 772, group: 1, profile: 1, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: false, identity: false, current_policy: false, binding: true, fresh: false, replayed: false, tls_version: 772, group: 1, profile: 1, peer_signature: 2 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: false, identity: false, current_policy: false, binding: true, fresh: false, replayed: false, tls_version: 772, group: 1, profile: 0, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: false, identity: false, current_policy: false, binding: true, fresh: false, replayed: false, tls_version: 772, group: 1, profile: 7, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: false, identity: false, current_policy: false, binding: true, fresh: false, replayed: false, tls_version: 771, group: 1, profile: 1, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: false, identity: false, current_policy: false, binding: true, fresh: false, replayed: false, tls_version: 772, group: 2, profile: 1, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: false, identity: false, current_policy: false, binding: true, fresh: false, replayed: false, tls_version: 772, group: 1, profile: 1, peer_signature: 0 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: false, identity: false, current_policy: false, binding: true, fresh: false, replayed: false, tls_version: 772, group: 1, profile: 1, peer_signature: 3 }) == 1);
+}
+#[test]
+fn pqc_mask_9() {
+    assert!(pqc_service_reason(PqFacts { verified_provider: true, identity: false, current_policy: false, binding: true, fresh: false, replayed: false, tls_version: 772, group: 1, profile: 1, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: true, identity: false, current_policy: false, binding: true, fresh: false, replayed: false, tls_version: 772, group: 1, profile: 1, peer_signature: 2 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: true, identity: false, current_policy: false, binding: true, fresh: false, replayed: false, tls_version: 772, group: 1, profile: 0, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: true, identity: false, current_policy: false, binding: true, fresh: false, replayed: false, tls_version: 772, group: 1, profile: 7, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: true, identity: false, current_policy: false, binding: true, fresh: false, replayed: false, tls_version: 771, group: 1, profile: 1, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: true, identity: false, current_policy: false, binding: true, fresh: false, replayed: false, tls_version: 772, group: 2, profile: 1, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: true, identity: false, current_policy: false, binding: true, fresh: false, replayed: false, tls_version: 772, group: 1, profile: 1, peer_signature: 0 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: true, identity: false, current_policy: false, binding: true, fresh: false, replayed: false, tls_version: 772, group: 1, profile: 1, peer_signature: 3 }) == 1);
+}
+#[test]
+fn pqc_mask_10() {
+    assert!(pqc_service_reason(PqFacts { verified_provider: false, identity: true, current_policy: false, binding: true, fresh: false, replayed: false, tls_version: 772, group: 1, profile: 1, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: false, identity: true, current_policy: false, binding: true, fresh: false, replayed: false, tls_version: 772, group: 1, profile: 1, peer_signature: 2 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: false, identity: true, current_policy: false, binding: true, fresh: false, replayed: false, tls_version: 772, group: 1, profile: 0, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: false, identity: true, current_policy: false, binding: true, fresh: false, replayed: false, tls_version: 772, group: 1, profile: 7, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: false, identity: true, current_policy: false, binding: true, fresh: false, replayed: false, tls_version: 771, group: 1, profile: 1, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: false, identity: true, current_policy: false, binding: true, fresh: false, replayed: false, tls_version: 772, group: 2, profile: 1, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: false, identity: true, current_policy: false, binding: true, fresh: false, replayed: false, tls_version: 772, group: 1, profile: 1, peer_signature: 0 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: false, identity: true, current_policy: false, binding: true, fresh: false, replayed: false, tls_version: 772, group: 1, profile: 1, peer_signature: 3 }) == 1);
+}
+#[test]
+fn pqc_mask_11() {
+    assert!(pqc_service_reason(PqFacts { verified_provider: true, identity: true, current_policy: false, binding: true, fresh: false, replayed: false, tls_version: 772, group: 1, profile: 1, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: true, identity: true, current_policy: false, binding: true, fresh: false, replayed: false, tls_version: 772, group: 1, profile: 1, peer_signature: 2 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: true, identity: true, current_policy: false, binding: true, fresh: false, replayed: false, tls_version: 772, group: 1, profile: 0, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: true, identity: true, current_policy: false, binding: true, fresh: false, replayed: false, tls_version: 772, group: 1, profile: 7, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: true, identity: true, current_policy: false, binding: true, fresh: false, replayed: false, tls_version: 771, group: 1, profile: 1, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: true, identity: true, current_policy: false, binding: true, fresh: false, replayed: false, tls_version: 772, group: 2, profile: 1, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: true, identity: true, current_policy: false, binding: true, fresh: false, replayed: false, tls_version: 772, group: 1, profile: 1, peer_signature: 0 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: true, identity: true, current_policy: false, binding: true, fresh: false, replayed: false, tls_version: 772, group: 1, profile: 1, peer_signature: 3 }) == 1);
+}
+#[test]
+fn pqc_mask_12() {
+    assert!(pqc_service_reason(PqFacts { verified_provider: false, identity: false, current_policy: true, binding: true, fresh: false, replayed: false, tls_version: 772, group: 1, profile: 1, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: false, identity: false, current_policy: true, binding: true, fresh: false, replayed: false, tls_version: 772, group: 1, profile: 1, peer_signature: 2 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: false, identity: false, current_policy: true, binding: true, fresh: false, replayed: false, tls_version: 772, group: 1, profile: 0, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: false, identity: false, current_policy: true, binding: true, fresh: false, replayed: false, tls_version: 772, group: 1, profile: 7, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: false, identity: false, current_policy: true, binding: true, fresh: false, replayed: false, tls_version: 771, group: 1, profile: 1, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: false, identity: false, current_policy: true, binding: true, fresh: false, replayed: false, tls_version: 772, group: 2, profile: 1, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: false, identity: false, current_policy: true, binding: true, fresh: false, replayed: false, tls_version: 772, group: 1, profile: 1, peer_signature: 0 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: false, identity: false, current_policy: true, binding: true, fresh: false, replayed: false, tls_version: 772, group: 1, profile: 1, peer_signature: 3 }) == 1);
+}
+#[test]
+fn pqc_mask_13() {
+    assert!(pqc_service_reason(PqFacts { verified_provider: true, identity: false, current_policy: true, binding: true, fresh: false, replayed: false, tls_version: 772, group: 1, profile: 1, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: true, identity: false, current_policy: true, binding: true, fresh: false, replayed: false, tls_version: 772, group: 1, profile: 1, peer_signature: 2 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: true, identity: false, current_policy: true, binding: true, fresh: false, replayed: false, tls_version: 772, group: 1, profile: 0, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: true, identity: false, current_policy: true, binding: true, fresh: false, replayed: false, tls_version: 772, group: 1, profile: 7, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: true, identity: false, current_policy: true, binding: true, fresh: false, replayed: false, tls_version: 771, group: 1, profile: 1, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: true, identity: false, current_policy: true, binding: true, fresh: false, replayed: false, tls_version: 772, group: 2, profile: 1, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: true, identity: false, current_policy: true, binding: true, fresh: false, replayed: false, tls_version: 772, group: 1, profile: 1, peer_signature: 0 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: true, identity: false, current_policy: true, binding: true, fresh: false, replayed: false, tls_version: 772, group: 1, profile: 1, peer_signature: 3 }) == 1);
+}
+#[test]
+fn pqc_mask_14() {
+    assert!(pqc_service_reason(PqFacts { verified_provider: false, identity: true, current_policy: true, binding: true, fresh: false, replayed: false, tls_version: 772, group: 1, profile: 1, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: false, identity: true, current_policy: true, binding: true, fresh: false, replayed: false, tls_version: 772, group: 1, profile: 1, peer_signature: 2 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: false, identity: true, current_policy: true, binding: true, fresh: false, replayed: false, tls_version: 772, group: 1, profile: 0, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: false, identity: true, current_policy: true, binding: true, fresh: false, replayed: false, tls_version: 772, group: 1, profile: 7, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: false, identity: true, current_policy: true, binding: true, fresh: false, replayed: false, tls_version: 771, group: 1, profile: 1, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: false, identity: true, current_policy: true, binding: true, fresh: false, replayed: false, tls_version: 772, group: 2, profile: 1, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: false, identity: true, current_policy: true, binding: true, fresh: false, replayed: false, tls_version: 772, group: 1, profile: 1, peer_signature: 0 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: false, identity: true, current_policy: true, binding: true, fresh: false, replayed: false, tls_version: 772, group: 1, profile: 1, peer_signature: 3 }) == 1);
+}
+#[test]
+fn pqc_mask_15() {
+    assert!(pqc_service_reason(PqFacts { verified_provider: true, identity: true, current_policy: true, binding: true, fresh: false, replayed: false, tls_version: 772, group: 1, profile: 1, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: true, identity: true, current_policy: true, binding: true, fresh: false, replayed: false, tls_version: 772, group: 1, profile: 1, peer_signature: 2 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: true, identity: true, current_policy: true, binding: true, fresh: false, replayed: false, tls_version: 772, group: 1, profile: 0, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: true, identity: true, current_policy: true, binding: true, fresh: false, replayed: false, tls_version: 772, group: 1, profile: 7, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: true, identity: true, current_policy: true, binding: true, fresh: false, replayed: false, tls_version: 771, group: 1, profile: 1, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: true, identity: true, current_policy: true, binding: true, fresh: false, replayed: false, tls_version: 772, group: 2, profile: 1, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: true, identity: true, current_policy: true, binding: true, fresh: false, replayed: false, tls_version: 772, group: 1, profile: 1, peer_signature: 0 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: true, identity: true, current_policy: true, binding: true, fresh: false, replayed: false, tls_version: 772, group: 1, profile: 1, peer_signature: 3 }) == 1);
+}
+#[test]
+fn pqc_mask_16() {
+    assert!(pqc_service_reason(PqFacts { verified_provider: false, identity: false, current_policy: false, binding: false, fresh: true, replayed: false, tls_version: 772, group: 1, profile: 1, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: false, identity: false, current_policy: false, binding: false, fresh: true, replayed: false, tls_version: 772, group: 1, profile: 1, peer_signature: 2 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: false, identity: false, current_policy: false, binding: false, fresh: true, replayed: false, tls_version: 772, group: 1, profile: 0, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: false, identity: false, current_policy: false, binding: false, fresh: true, replayed: false, tls_version: 772, group: 1, profile: 7, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: false, identity: false, current_policy: false, binding: false, fresh: true, replayed: false, tls_version: 771, group: 1, profile: 1, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: false, identity: false, current_policy: false, binding: false, fresh: true, replayed: false, tls_version: 772, group: 2, profile: 1, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: false, identity: false, current_policy: false, binding: false, fresh: true, replayed: false, tls_version: 772, group: 1, profile: 1, peer_signature: 0 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: false, identity: false, current_policy: false, binding: false, fresh: true, replayed: false, tls_version: 772, group: 1, profile: 1, peer_signature: 3 }) == 1);
+}
+#[test]
+fn pqc_mask_17() {
+    assert!(pqc_service_reason(PqFacts { verified_provider: true, identity: false, current_policy: false, binding: false, fresh: true, replayed: false, tls_version: 772, group: 1, profile: 1, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: true, identity: false, current_policy: false, binding: false, fresh: true, replayed: false, tls_version: 772, group: 1, profile: 1, peer_signature: 2 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: true, identity: false, current_policy: false, binding: false, fresh: true, replayed: false, tls_version: 772, group: 1, profile: 0, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: true, identity: false, current_policy: false, binding: false, fresh: true, replayed: false, tls_version: 772, group: 1, profile: 7, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: true, identity: false, current_policy: false, binding: false, fresh: true, replayed: false, tls_version: 771, group: 1, profile: 1, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: true, identity: false, current_policy: false, binding: false, fresh: true, replayed: false, tls_version: 772, group: 2, profile: 1, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: true, identity: false, current_policy: false, binding: false, fresh: true, replayed: false, tls_version: 772, group: 1, profile: 1, peer_signature: 0 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: true, identity: false, current_policy: false, binding: false, fresh: true, replayed: false, tls_version: 772, group: 1, profile: 1, peer_signature: 3 }) == 1);
+}
+#[test]
+fn pqc_mask_18() {
+    assert!(pqc_service_reason(PqFacts { verified_provider: false, identity: true, current_policy: false, binding: false, fresh: true, replayed: false, tls_version: 772, group: 1, profile: 1, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: false, identity: true, current_policy: false, binding: false, fresh: true, replayed: false, tls_version: 772, group: 1, profile: 1, peer_signature: 2 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: false, identity: true, current_policy: false, binding: false, fresh: true, replayed: false, tls_version: 772, group: 1, profile: 0, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: false, identity: true, current_policy: false, binding: false, fresh: true, replayed: false, tls_version: 772, group: 1, profile: 7, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: false, identity: true, current_policy: false, binding: false, fresh: true, replayed: false, tls_version: 771, group: 1, profile: 1, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: false, identity: true, current_policy: false, binding: false, fresh: true, replayed: false, tls_version: 772, group: 2, profile: 1, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: false, identity: true, current_policy: false, binding: false, fresh: true, replayed: false, tls_version: 772, group: 1, profile: 1, peer_signature: 0 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: false, identity: true, current_policy: false, binding: false, fresh: true, replayed: false, tls_version: 772, group: 1, profile: 1, peer_signature: 3 }) == 1);
+}
+#[test]
+fn pqc_mask_19() {
+    assert!(pqc_service_reason(PqFacts { verified_provider: true, identity: true, current_policy: false, binding: false, fresh: true, replayed: false, tls_version: 772, group: 1, profile: 1, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: true, identity: true, current_policy: false, binding: false, fresh: true, replayed: false, tls_version: 772, group: 1, profile: 1, peer_signature: 2 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: true, identity: true, current_policy: false, binding: false, fresh: true, replayed: false, tls_version: 772, group: 1, profile: 0, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: true, identity: true, current_policy: false, binding: false, fresh: true, replayed: false, tls_version: 772, group: 1, profile: 7, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: true, identity: true, current_policy: false, binding: false, fresh: true, replayed: false, tls_version: 771, group: 1, profile: 1, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: true, identity: true, current_policy: false, binding: false, fresh: true, replayed: false, tls_version: 772, group: 2, profile: 1, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: true, identity: true, current_policy: false, binding: false, fresh: true, replayed: false, tls_version: 772, group: 1, profile: 1, peer_signature: 0 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: true, identity: true, current_policy: false, binding: false, fresh: true, replayed: false, tls_version: 772, group: 1, profile: 1, peer_signature: 3 }) == 1);
+}
+#[test]
+fn pqc_mask_20() {
+    assert!(pqc_service_reason(PqFacts { verified_provider: false, identity: false, current_policy: true, binding: false, fresh: true, replayed: false, tls_version: 772, group: 1, profile: 1, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: false, identity: false, current_policy: true, binding: false, fresh: true, replayed: false, tls_version: 772, group: 1, profile: 1, peer_signature: 2 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: false, identity: false, current_policy: true, binding: false, fresh: true, replayed: false, tls_version: 772, group: 1, profile: 0, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: false, identity: false, current_policy: true, binding: false, fresh: true, replayed: false, tls_version: 772, group: 1, profile: 7, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: false, identity: false, current_policy: true, binding: false, fresh: true, replayed: false, tls_version: 771, group: 1, profile: 1, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: false, identity: false, current_policy: true, binding: false, fresh: true, replayed: false, tls_version: 772, group: 2, profile: 1, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: false, identity: false, current_policy: true, binding: false, fresh: true, replayed: false, tls_version: 772, group: 1, profile: 1, peer_signature: 0 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: false, identity: false, current_policy: true, binding: false, fresh: true, replayed: false, tls_version: 772, group: 1, profile: 1, peer_signature: 3 }) == 1);
+}
+#[test]
+fn pqc_mask_21() {
+    assert!(pqc_service_reason(PqFacts { verified_provider: true, identity: false, current_policy: true, binding: false, fresh: true, replayed: false, tls_version: 772, group: 1, profile: 1, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: true, identity: false, current_policy: true, binding: false, fresh: true, replayed: false, tls_version: 772, group: 1, profile: 1, peer_signature: 2 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: true, identity: false, current_policy: true, binding: false, fresh: true, replayed: false, tls_version: 772, group: 1, profile: 0, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: true, identity: false, current_policy: true, binding: false, fresh: true, replayed: false, tls_version: 772, group: 1, profile: 7, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: true, identity: false, current_policy: true, binding: false, fresh: true, replayed: false, tls_version: 771, group: 1, profile: 1, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: true, identity: false, current_policy: true, binding: false, fresh: true, replayed: false, tls_version: 772, group: 2, profile: 1, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: true, identity: false, current_policy: true, binding: false, fresh: true, replayed: false, tls_version: 772, group: 1, profile: 1, peer_signature: 0 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: true, identity: false, current_policy: true, binding: false, fresh: true, replayed: false, tls_version: 772, group: 1, profile: 1, peer_signature: 3 }) == 1);
+}
+#[test]
+fn pqc_mask_22() {
+    assert!(pqc_service_reason(PqFacts { verified_provider: false, identity: true, current_policy: true, binding: false, fresh: true, replayed: false, tls_version: 772, group: 1, profile: 1, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: false, identity: true, current_policy: true, binding: false, fresh: true, replayed: false, tls_version: 772, group: 1, profile: 1, peer_signature: 2 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: false, identity: true, current_policy: true, binding: false, fresh: true, replayed: false, tls_version: 772, group: 1, profile: 0, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: false, identity: true, current_policy: true, binding: false, fresh: true, replayed: false, tls_version: 772, group: 1, profile: 7, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: false, identity: true, current_policy: true, binding: false, fresh: true, replayed: false, tls_version: 771, group: 1, profile: 1, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: false, identity: true, current_policy: true, binding: false, fresh: true, replayed: false, tls_version: 772, group: 2, profile: 1, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: false, identity: true, current_policy: true, binding: false, fresh: true, replayed: false, tls_version: 772, group: 1, profile: 1, peer_signature: 0 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: false, identity: true, current_policy: true, binding: false, fresh: true, replayed: false, tls_version: 772, group: 1, profile: 1, peer_signature: 3 }) == 1);
+}
+#[test]
+fn pqc_mask_23() {
+    assert!(pqc_service_reason(PqFacts { verified_provider: true, identity: true, current_policy: true, binding: false, fresh: true, replayed: false, tls_version: 772, group: 1, profile: 1, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: true, identity: true, current_policy: true, binding: false, fresh: true, replayed: false, tls_version: 772, group: 1, profile: 1, peer_signature: 2 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: true, identity: true, current_policy: true, binding: false, fresh: true, replayed: false, tls_version: 772, group: 1, profile: 0, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: true, identity: true, current_policy: true, binding: false, fresh: true, replayed: false, tls_version: 772, group: 1, profile: 7, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: true, identity: true, current_policy: true, binding: false, fresh: true, replayed: false, tls_version: 771, group: 1, profile: 1, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: true, identity: true, current_policy: true, binding: false, fresh: true, replayed: false, tls_version: 772, group: 2, profile: 1, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: true, identity: true, current_policy: true, binding: false, fresh: true, replayed: false, tls_version: 772, group: 1, profile: 1, peer_signature: 0 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: true, identity: true, current_policy: true, binding: false, fresh: true, replayed: false, tls_version: 772, group: 1, profile: 1, peer_signature: 3 }) == 1);
+}
+#[test]
+fn pqc_mask_24() {
+    assert!(pqc_service_reason(PqFacts { verified_provider: false, identity: false, current_policy: false, binding: true, fresh: true, replayed: false, tls_version: 772, group: 1, profile: 1, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: false, identity: false, current_policy: false, binding: true, fresh: true, replayed: false, tls_version: 772, group: 1, profile: 1, peer_signature: 2 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: false, identity: false, current_policy: false, binding: true, fresh: true, replayed: false, tls_version: 772, group: 1, profile: 0, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: false, identity: false, current_policy: false, binding: true, fresh: true, replayed: false, tls_version: 772, group: 1, profile: 7, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: false, identity: false, current_policy: false, binding: true, fresh: true, replayed: false, tls_version: 771, group: 1, profile: 1, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: false, identity: false, current_policy: false, binding: true, fresh: true, replayed: false, tls_version: 772, group: 2, profile: 1, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: false, identity: false, current_policy: false, binding: true, fresh: true, replayed: false, tls_version: 772, group: 1, profile: 1, peer_signature: 0 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: false, identity: false, current_policy: false, binding: true, fresh: true, replayed: false, tls_version: 772, group: 1, profile: 1, peer_signature: 3 }) == 1);
+}
+#[test]
+fn pqc_mask_25() {
+    assert!(pqc_service_reason(PqFacts { verified_provider: true, identity: false, current_policy: false, binding: true, fresh: true, replayed: false, tls_version: 772, group: 1, profile: 1, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: true, identity: false, current_policy: false, binding: true, fresh: true, replayed: false, tls_version: 772, group: 1, profile: 1, peer_signature: 2 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: true, identity: false, current_policy: false, binding: true, fresh: true, replayed: false, tls_version: 772, group: 1, profile: 0, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: true, identity: false, current_policy: false, binding: true, fresh: true, replayed: false, tls_version: 772, group: 1, profile: 7, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: true, identity: false, current_policy: false, binding: true, fresh: true, replayed: false, tls_version: 771, group: 1, profile: 1, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: true, identity: false, current_policy: false, binding: true, fresh: true, replayed: false, tls_version: 772, group: 2, profile: 1, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: true, identity: false, current_policy: false, binding: true, fresh: true, replayed: false, tls_version: 772, group: 1, profile: 1, peer_signature: 0 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: true, identity: false, current_policy: false, binding: true, fresh: true, replayed: false, tls_version: 772, group: 1, profile: 1, peer_signature: 3 }) == 1);
+}
+#[test]
+fn pqc_mask_26() {
+    assert!(pqc_service_reason(PqFacts { verified_provider: false, identity: true, current_policy: false, binding: true, fresh: true, replayed: false, tls_version: 772, group: 1, profile: 1, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: false, identity: true, current_policy: false, binding: true, fresh: true, replayed: false, tls_version: 772, group: 1, profile: 1, peer_signature: 2 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: false, identity: true, current_policy: false, binding: true, fresh: true, replayed: false, tls_version: 772, group: 1, profile: 0, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: false, identity: true, current_policy: false, binding: true, fresh: true, replayed: false, tls_version: 772, group: 1, profile: 7, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: false, identity: true, current_policy: false, binding: true, fresh: true, replayed: false, tls_version: 771, group: 1, profile: 1, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: false, identity: true, current_policy: false, binding: true, fresh: true, replayed: false, tls_version: 772, group: 2, profile: 1, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: false, identity: true, current_policy: false, binding: true, fresh: true, replayed: false, tls_version: 772, group: 1, profile: 1, peer_signature: 0 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: false, identity: true, current_policy: false, binding: true, fresh: true, replayed: false, tls_version: 772, group: 1, profile: 1, peer_signature: 3 }) == 1);
+}
+#[test]
+fn pqc_mask_27() {
+    assert!(pqc_service_reason(PqFacts { verified_provider: true, identity: true, current_policy: false, binding: true, fresh: true, replayed: false, tls_version: 772, group: 1, profile: 1, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: true, identity: true, current_policy: false, binding: true, fresh: true, replayed: false, tls_version: 772, group: 1, profile: 1, peer_signature: 2 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: true, identity: true, current_policy: false, binding: true, fresh: true, replayed: false, tls_version: 772, group: 1, profile: 0, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: true, identity: true, current_policy: false, binding: true, fresh: true, replayed: false, tls_version: 772, group: 1, profile: 7, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: true, identity: true, current_policy: false, binding: true, fresh: true, replayed: false, tls_version: 771, group: 1, profile: 1, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: true, identity: true, current_policy: false, binding: true, fresh: true, replayed: false, tls_version: 772, group: 2, profile: 1, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: true, identity: true, current_policy: false, binding: true, fresh: true, replayed: false, tls_version: 772, group: 1, profile: 1, peer_signature: 0 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: true, identity: true, current_policy: false, binding: true, fresh: true, replayed: false, tls_version: 772, group: 1, profile: 1, peer_signature: 3 }) == 1);
+}
+#[test]
+fn pqc_mask_28() {
+    assert!(pqc_service_reason(PqFacts { verified_provider: false, identity: false, current_policy: true, binding: true, fresh: true, replayed: false, tls_version: 772, group: 1, profile: 1, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: false, identity: false, current_policy: true, binding: true, fresh: true, replayed: false, tls_version: 772, group: 1, profile: 1, peer_signature: 2 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: false, identity: false, current_policy: true, binding: true, fresh: true, replayed: false, tls_version: 772, group: 1, profile: 0, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: false, identity: false, current_policy: true, binding: true, fresh: true, replayed: false, tls_version: 772, group: 1, profile: 7, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: false, identity: false, current_policy: true, binding: true, fresh: true, replayed: false, tls_version: 771, group: 1, profile: 1, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: false, identity: false, current_policy: true, binding: true, fresh: true, replayed: false, tls_version: 772, group: 2, profile: 1, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: false, identity: false, current_policy: true, binding: true, fresh: true, replayed: false, tls_version: 772, group: 1, profile: 1, peer_signature: 0 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: false, identity: false, current_policy: true, binding: true, fresh: true, replayed: false, tls_version: 772, group: 1, profile: 1, peer_signature: 3 }) == 1);
+}
+#[test]
+fn pqc_mask_29() {
+    assert!(pqc_service_reason(PqFacts { verified_provider: true, identity: false, current_policy: true, binding: true, fresh: true, replayed: false, tls_version: 772, group: 1, profile: 1, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: true, identity: false, current_policy: true, binding: true, fresh: true, replayed: false, tls_version: 772, group: 1, profile: 1, peer_signature: 2 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: true, identity: false, current_policy: true, binding: true, fresh: true, replayed: false, tls_version: 772, group: 1, profile: 0, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: true, identity: false, current_policy: true, binding: true, fresh: true, replayed: false, tls_version: 772, group: 1, profile: 7, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: true, identity: false, current_policy: true, binding: true, fresh: true, replayed: false, tls_version: 771, group: 1, profile: 1, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: true, identity: false, current_policy: true, binding: true, fresh: true, replayed: false, tls_version: 772, group: 2, profile: 1, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: true, identity: false, current_policy: true, binding: true, fresh: true, replayed: false, tls_version: 772, group: 1, profile: 1, peer_signature: 0 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: true, identity: false, current_policy: true, binding: true, fresh: true, replayed: false, tls_version: 772, group: 1, profile: 1, peer_signature: 3 }) == 1);
+}
+#[test]
+fn pqc_mask_30() {
+    assert!(pqc_service_reason(PqFacts { verified_provider: false, identity: true, current_policy: true, binding: true, fresh: true, replayed: false, tls_version: 772, group: 1, profile: 1, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: false, identity: true, current_policy: true, binding: true, fresh: true, replayed: false, tls_version: 772, group: 1, profile: 1, peer_signature: 2 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: false, identity: true, current_policy: true, binding: true, fresh: true, replayed: false, tls_version: 772, group: 1, profile: 0, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: false, identity: true, current_policy: true, binding: true, fresh: true, replayed: false, tls_version: 772, group: 1, profile: 7, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: false, identity: true, current_policy: true, binding: true, fresh: true, replayed: false, tls_version: 771, group: 1, profile: 1, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: false, identity: true, current_policy: true, binding: true, fresh: true, replayed: false, tls_version: 772, group: 2, profile: 1, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: false, identity: true, current_policy: true, binding: true, fresh: true, replayed: false, tls_version: 772, group: 1, profile: 1, peer_signature: 0 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: false, identity: true, current_policy: true, binding: true, fresh: true, replayed: false, tls_version: 772, group: 1, profile: 1, peer_signature: 3 }) == 1);
+}
+#[test]
+fn pqc_mask_31() {
+    assert!(pqc_service_reason(PqFacts { verified_provider: true, identity: true, current_policy: true, binding: true, fresh: true, replayed: false, tls_version: 772, group: 1, profile: 1, peer_signature: 1 }) == 0);
+    assert!(pqc_service_reason(PqFacts { verified_provider: true, identity: true, current_policy: true, binding: true, fresh: true, replayed: false, tls_version: 772, group: 1, profile: 1, peer_signature: 2 }) == 0);
+    assert!(pqc_service_reason(PqFacts { verified_provider: true, identity: true, current_policy: true, binding: true, fresh: true, replayed: false, tls_version: 772, group: 1, profile: 0, peer_signature: 1 }) == 2);
+    assert!(pqc_service_reason(PqFacts { verified_provider: true, identity: true, current_policy: true, binding: true, fresh: true, replayed: false, tls_version: 772, group: 1, profile: 7, peer_signature: 1 }) == 2);
+    assert!(pqc_service_reason(PqFacts { verified_provider: true, identity: true, current_policy: true, binding: true, fresh: true, replayed: false, tls_version: 771, group: 1, profile: 1, peer_signature: 1 }) == 3);
+    assert!(pqc_service_reason(PqFacts { verified_provider: true, identity: true, current_policy: true, binding: true, fresh: true, replayed: false, tls_version: 772, group: 2, profile: 1, peer_signature: 1 }) == 4);
+    assert!(pqc_service_reason(PqFacts { verified_provider: true, identity: true, current_policy: true, binding: true, fresh: true, replayed: false, tls_version: 772, group: 1, profile: 1, peer_signature: 0 }) == 5);
+    assert!(pqc_service_reason(PqFacts { verified_provider: true, identity: true, current_policy: true, binding: true, fresh: true, replayed: false, tls_version: 772, group: 1, profile: 1, peer_signature: 3 }) == 5);
+}
+#[test]
+fn pqc_mask_32() {
+    assert!(pqc_service_reason(PqFacts { verified_provider: false, identity: false, current_policy: false, binding: false, fresh: false, replayed: true, tls_version: 772, group: 1, profile: 1, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: false, identity: false, current_policy: false, binding: false, fresh: false, replayed: true, tls_version: 772, group: 1, profile: 1, peer_signature: 2 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: false, identity: false, current_policy: false, binding: false, fresh: false, replayed: true, tls_version: 772, group: 1, profile: 0, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: false, identity: false, current_policy: false, binding: false, fresh: false, replayed: true, tls_version: 772, group: 1, profile: 7, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: false, identity: false, current_policy: false, binding: false, fresh: false, replayed: true, tls_version: 771, group: 1, profile: 1, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: false, identity: false, current_policy: false, binding: false, fresh: false, replayed: true, tls_version: 772, group: 2, profile: 1, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: false, identity: false, current_policy: false, binding: false, fresh: false, replayed: true, tls_version: 772, group: 1, profile: 1, peer_signature: 0 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: false, identity: false, current_policy: false, binding: false, fresh: false, replayed: true, tls_version: 772, group: 1, profile: 1, peer_signature: 3 }) == 1);
+}
+#[test]
+fn pqc_mask_33() {
+    assert!(pqc_service_reason(PqFacts { verified_provider: true, identity: false, current_policy: false, binding: false, fresh: false, replayed: true, tls_version: 772, group: 1, profile: 1, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: true, identity: false, current_policy: false, binding: false, fresh: false, replayed: true, tls_version: 772, group: 1, profile: 1, peer_signature: 2 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: true, identity: false, current_policy: false, binding: false, fresh: false, replayed: true, tls_version: 772, group: 1, profile: 0, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: true, identity: false, current_policy: false, binding: false, fresh: false, replayed: true, tls_version: 772, group: 1, profile: 7, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: true, identity: false, current_policy: false, binding: false, fresh: false, replayed: true, tls_version: 771, group: 1, profile: 1, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: true, identity: false, current_policy: false, binding: false, fresh: false, replayed: true, tls_version: 772, group: 2, profile: 1, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: true, identity: false, current_policy: false, binding: false, fresh: false, replayed: true, tls_version: 772, group: 1, profile: 1, peer_signature: 0 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: true, identity: false, current_policy: false, binding: false, fresh: false, replayed: true, tls_version: 772, group: 1, profile: 1, peer_signature: 3 }) == 1);
+}
+#[test]
+fn pqc_mask_34() {
+    assert!(pqc_service_reason(PqFacts { verified_provider: false, identity: true, current_policy: false, binding: false, fresh: false, replayed: true, tls_version: 772, group: 1, profile: 1, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: false, identity: true, current_policy: false, binding: false, fresh: false, replayed: true, tls_version: 772, group: 1, profile: 1, peer_signature: 2 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: false, identity: true, current_policy: false, binding: false, fresh: false, replayed: true, tls_version: 772, group: 1, profile: 0, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: false, identity: true, current_policy: false, binding: false, fresh: false, replayed: true, tls_version: 772, group: 1, profile: 7, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: false, identity: true, current_policy: false, binding: false, fresh: false, replayed: true, tls_version: 771, group: 1, profile: 1, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: false, identity: true, current_policy: false, binding: false, fresh: false, replayed: true, tls_version: 772, group: 2, profile: 1, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: false, identity: true, current_policy: false, binding: false, fresh: false, replayed: true, tls_version: 772, group: 1, profile: 1, peer_signature: 0 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: false, identity: true, current_policy: false, binding: false, fresh: false, replayed: true, tls_version: 772, group: 1, profile: 1, peer_signature: 3 }) == 1);
+}
+#[test]
+fn pqc_mask_35() {
+    assert!(pqc_service_reason(PqFacts { verified_provider: true, identity: true, current_policy: false, binding: false, fresh: false, replayed: true, tls_version: 772, group: 1, profile: 1, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: true, identity: true, current_policy: false, binding: false, fresh: false, replayed: true, tls_version: 772, group: 1, profile: 1, peer_signature: 2 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: true, identity: true, current_policy: false, binding: false, fresh: false, replayed: true, tls_version: 772, group: 1, profile: 0, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: true, identity: true, current_policy: false, binding: false, fresh: false, replayed: true, tls_version: 772, group: 1, profile: 7, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: true, identity: true, current_policy: false, binding: false, fresh: false, replayed: true, tls_version: 771, group: 1, profile: 1, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: true, identity: true, current_policy: false, binding: false, fresh: false, replayed: true, tls_version: 772, group: 2, profile: 1, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: true, identity: true, current_policy: false, binding: false, fresh: false, replayed: true, tls_version: 772, group: 1, profile: 1, peer_signature: 0 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: true, identity: true, current_policy: false, binding: false, fresh: false, replayed: true, tls_version: 772, group: 1, profile: 1, peer_signature: 3 }) == 1);
+}
+#[test]
+fn pqc_mask_36() {
+    assert!(pqc_service_reason(PqFacts { verified_provider: false, identity: false, current_policy: true, binding: false, fresh: false, replayed: true, tls_version: 772, group: 1, profile: 1, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: false, identity: false, current_policy: true, binding: false, fresh: false, replayed: true, tls_version: 772, group: 1, profile: 1, peer_signature: 2 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: false, identity: false, current_policy: true, binding: false, fresh: false, replayed: true, tls_version: 772, group: 1, profile: 0, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: false, identity: false, current_policy: true, binding: false, fresh: false, replayed: true, tls_version: 772, group: 1, profile: 7, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: false, identity: false, current_policy: true, binding: false, fresh: false, replayed: true, tls_version: 771, group: 1, profile: 1, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: false, identity: false, current_policy: true, binding: false, fresh: false, replayed: true, tls_version: 772, group: 2, profile: 1, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: false, identity: false, current_policy: true, binding: false, fresh: false, replayed: true, tls_version: 772, group: 1, profile: 1, peer_signature: 0 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: false, identity: false, current_policy: true, binding: false, fresh: false, replayed: true, tls_version: 772, group: 1, profile: 1, peer_signature: 3 }) == 1);
+}
+#[test]
+fn pqc_mask_37() {
+    assert!(pqc_service_reason(PqFacts { verified_provider: true, identity: false, current_policy: true, binding: false, fresh: false, replayed: true, tls_version: 772, group: 1, profile: 1, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: true, identity: false, current_policy: true, binding: false, fresh: false, replayed: true, tls_version: 772, group: 1, profile: 1, peer_signature: 2 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: true, identity: false, current_policy: true, binding: false, fresh: false, replayed: true, tls_version: 772, group: 1, profile: 0, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: true, identity: false, current_policy: true, binding: false, fresh: false, replayed: true, tls_version: 772, group: 1, profile: 7, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: true, identity: false, current_policy: true, binding: false, fresh: false, replayed: true, tls_version: 771, group: 1, profile: 1, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: true, identity: false, current_policy: true, binding: false, fresh: false, replayed: true, tls_version: 772, group: 2, profile: 1, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: true, identity: false, current_policy: true, binding: false, fresh: false, replayed: true, tls_version: 772, group: 1, profile: 1, peer_signature: 0 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: true, identity: false, current_policy: true, binding: false, fresh: false, replayed: true, tls_version: 772, group: 1, profile: 1, peer_signature: 3 }) == 1);
+}
+#[test]
+fn pqc_mask_38() {
+    assert!(pqc_service_reason(PqFacts { verified_provider: false, identity: true, current_policy: true, binding: false, fresh: false, replayed: true, tls_version: 772, group: 1, profile: 1, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: false, identity: true, current_policy: true, binding: false, fresh: false, replayed: true, tls_version: 772, group: 1, profile: 1, peer_signature: 2 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: false, identity: true, current_policy: true, binding: false, fresh: false, replayed: true, tls_version: 772, group: 1, profile: 0, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: false, identity: true, current_policy: true, binding: false, fresh: false, replayed: true, tls_version: 772, group: 1, profile: 7, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: false, identity: true, current_policy: true, binding: false, fresh: false, replayed: true, tls_version: 771, group: 1, profile: 1, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: false, identity: true, current_policy: true, binding: false, fresh: false, replayed: true, tls_version: 772, group: 2, profile: 1, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: false, identity: true, current_policy: true, binding: false, fresh: false, replayed: true, tls_version: 772, group: 1, profile: 1, peer_signature: 0 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: false, identity: true, current_policy: true, binding: false, fresh: false, replayed: true, tls_version: 772, group: 1, profile: 1, peer_signature: 3 }) == 1);
+}
+#[test]
+fn pqc_mask_39() {
+    assert!(pqc_service_reason(PqFacts { verified_provider: true, identity: true, current_policy: true, binding: false, fresh: false, replayed: true, tls_version: 772, group: 1, profile: 1, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: true, identity: true, current_policy: true, binding: false, fresh: false, replayed: true, tls_version: 772, group: 1, profile: 1, peer_signature: 2 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: true, identity: true, current_policy: true, binding: false, fresh: false, replayed: true, tls_version: 772, group: 1, profile: 0, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: true, identity: true, current_policy: true, binding: false, fresh: false, replayed: true, tls_version: 772, group: 1, profile: 7, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: true, identity: true, current_policy: true, binding: false, fresh: false, replayed: true, tls_version: 771, group: 1, profile: 1, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: true, identity: true, current_policy: true, binding: false, fresh: false, replayed: true, tls_version: 772, group: 2, profile: 1, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: true, identity: true, current_policy: true, binding: false, fresh: false, replayed: true, tls_version: 772, group: 1, profile: 1, peer_signature: 0 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: true, identity: true, current_policy: true, binding: false, fresh: false, replayed: true, tls_version: 772, group: 1, profile: 1, peer_signature: 3 }) == 1);
+}
+#[test]
+fn pqc_mask_40() {
+    assert!(pqc_service_reason(PqFacts { verified_provider: false, identity: false, current_policy: false, binding: true, fresh: false, replayed: true, tls_version: 772, group: 1, profile: 1, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: false, identity: false, current_policy: false, binding: true, fresh: false, replayed: true, tls_version: 772, group: 1, profile: 1, peer_signature: 2 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: false, identity: false, current_policy: false, binding: true, fresh: false, replayed: true, tls_version: 772, group: 1, profile: 0, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: false, identity: false, current_policy: false, binding: true, fresh: false, replayed: true, tls_version: 772, group: 1, profile: 7, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: false, identity: false, current_policy: false, binding: true, fresh: false, replayed: true, tls_version: 771, group: 1, profile: 1, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: false, identity: false, current_policy: false, binding: true, fresh: false, replayed: true, tls_version: 772, group: 2, profile: 1, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: false, identity: false, current_policy: false, binding: true, fresh: false, replayed: true, tls_version: 772, group: 1, profile: 1, peer_signature: 0 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: false, identity: false, current_policy: false, binding: true, fresh: false, replayed: true, tls_version: 772, group: 1, profile: 1, peer_signature: 3 }) == 1);
+}
+#[test]
+fn pqc_mask_41() {
+    assert!(pqc_service_reason(PqFacts { verified_provider: true, identity: false, current_policy: false, binding: true, fresh: false, replayed: true, tls_version: 772, group: 1, profile: 1, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: true, identity: false, current_policy: false, binding: true, fresh: false, replayed: true, tls_version: 772, group: 1, profile: 1, peer_signature: 2 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: true, identity: false, current_policy: false, binding: true, fresh: false, replayed: true, tls_version: 772, group: 1, profile: 0, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: true, identity: false, current_policy: false, binding: true, fresh: false, replayed: true, tls_version: 772, group: 1, profile: 7, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: true, identity: false, current_policy: false, binding: true, fresh: false, replayed: true, tls_version: 771, group: 1, profile: 1, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: true, identity: false, current_policy: false, binding: true, fresh: false, replayed: true, tls_version: 772, group: 2, profile: 1, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: true, identity: false, current_policy: false, binding: true, fresh: false, replayed: true, tls_version: 772, group: 1, profile: 1, peer_signature: 0 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: true, identity: false, current_policy: false, binding: true, fresh: false, replayed: true, tls_version: 772, group: 1, profile: 1, peer_signature: 3 }) == 1);
+}
+#[test]
+fn pqc_mask_42() {
+    assert!(pqc_service_reason(PqFacts { verified_provider: false, identity: true, current_policy: false, binding: true, fresh: false, replayed: true, tls_version: 772, group: 1, profile: 1, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: false, identity: true, current_policy: false, binding: true, fresh: false, replayed: true, tls_version: 772, group: 1, profile: 1, peer_signature: 2 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: false, identity: true, current_policy: false, binding: true, fresh: false, replayed: true, tls_version: 772, group: 1, profile: 0, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: false, identity: true, current_policy: false, binding: true, fresh: false, replayed: true, tls_version: 772, group: 1, profile: 7, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: false, identity: true, current_policy: false, binding: true, fresh: false, replayed: true, tls_version: 771, group: 1, profile: 1, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: false, identity: true, current_policy: false, binding: true, fresh: false, replayed: true, tls_version: 772, group: 2, profile: 1, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: false, identity: true, current_policy: false, binding: true, fresh: false, replayed: true, tls_version: 772, group: 1, profile: 1, peer_signature: 0 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: false, identity: true, current_policy: false, binding: true, fresh: false, replayed: true, tls_version: 772, group: 1, profile: 1, peer_signature: 3 }) == 1);
+}
+#[test]
+fn pqc_mask_43() {
+    assert!(pqc_service_reason(PqFacts { verified_provider: true, identity: true, current_policy: false, binding: true, fresh: false, replayed: true, tls_version: 772, group: 1, profile: 1, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: true, identity: true, current_policy: false, binding: true, fresh: false, replayed: true, tls_version: 772, group: 1, profile: 1, peer_signature: 2 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: true, identity: true, current_policy: false, binding: true, fresh: false, replayed: true, tls_version: 772, group: 1, profile: 0, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: true, identity: true, current_policy: false, binding: true, fresh: false, replayed: true, tls_version: 772, group: 1, profile: 7, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: true, identity: true, current_policy: false, binding: true, fresh: false, replayed: true, tls_version: 771, group: 1, profile: 1, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: true, identity: true, current_policy: false, binding: true, fresh: false, replayed: true, tls_version: 772, group: 2, profile: 1, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: true, identity: true, current_policy: false, binding: true, fresh: false, replayed: true, tls_version: 772, group: 1, profile: 1, peer_signature: 0 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: true, identity: true, current_policy: false, binding: true, fresh: false, replayed: true, tls_version: 772, group: 1, profile: 1, peer_signature: 3 }) == 1);
+}
+#[test]
+fn pqc_mask_44() {
+    assert!(pqc_service_reason(PqFacts { verified_provider: false, identity: false, current_policy: true, binding: true, fresh: false, replayed: true, tls_version: 772, group: 1, profile: 1, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: false, identity: false, current_policy: true, binding: true, fresh: false, replayed: true, tls_version: 772, group: 1, profile: 1, peer_signature: 2 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: false, identity: false, current_policy: true, binding: true, fresh: false, replayed: true, tls_version: 772, group: 1, profile: 0, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: false, identity: false, current_policy: true, binding: true, fresh: false, replayed: true, tls_version: 772, group: 1, profile: 7, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: false, identity: false, current_policy: true, binding: true, fresh: false, replayed: true, tls_version: 771, group: 1, profile: 1, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: false, identity: false, current_policy: true, binding: true, fresh: false, replayed: true, tls_version: 772, group: 2, profile: 1, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: false, identity: false, current_policy: true, binding: true, fresh: false, replayed: true, tls_version: 772, group: 1, profile: 1, peer_signature: 0 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: false, identity: false, current_policy: true, binding: true, fresh: false, replayed: true, tls_version: 772, group: 1, profile: 1, peer_signature: 3 }) == 1);
+}
+#[test]
+fn pqc_mask_45() {
+    assert!(pqc_service_reason(PqFacts { verified_provider: true, identity: false, current_policy: true, binding: true, fresh: false, replayed: true, tls_version: 772, group: 1, profile: 1, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: true, identity: false, current_policy: true, binding: true, fresh: false, replayed: true, tls_version: 772, group: 1, profile: 1, peer_signature: 2 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: true, identity: false, current_policy: true, binding: true, fresh: false, replayed: true, tls_version: 772, group: 1, profile: 0, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: true, identity: false, current_policy: true, binding: true, fresh: false, replayed: true, tls_version: 772, group: 1, profile: 7, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: true, identity: false, current_policy: true, binding: true, fresh: false, replayed: true, tls_version: 771, group: 1, profile: 1, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: true, identity: false, current_policy: true, binding: true, fresh: false, replayed: true, tls_version: 772, group: 2, profile: 1, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: true, identity: false, current_policy: true, binding: true, fresh: false, replayed: true, tls_version: 772, group: 1, profile: 1, peer_signature: 0 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: true, identity: false, current_policy: true, binding: true, fresh: false, replayed: true, tls_version: 772, group: 1, profile: 1, peer_signature: 3 }) == 1);
+}
+#[test]
+fn pqc_mask_46() {
+    assert!(pqc_service_reason(PqFacts { verified_provider: false, identity: true, current_policy: true, binding: true, fresh: false, replayed: true, tls_version: 772, group: 1, profile: 1, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: false, identity: true, current_policy: true, binding: true, fresh: false, replayed: true, tls_version: 772, group: 1, profile: 1, peer_signature: 2 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: false, identity: true, current_policy: true, binding: true, fresh: false, replayed: true, tls_version: 772, group: 1, profile: 0, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: false, identity: true, current_policy: true, binding: true, fresh: false, replayed: true, tls_version: 772, group: 1, profile: 7, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: false, identity: true, current_policy: true, binding: true, fresh: false, replayed: true, tls_version: 771, group: 1, profile: 1, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: false, identity: true, current_policy: true, binding: true, fresh: false, replayed: true, tls_version: 772, group: 2, profile: 1, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: false, identity: true, current_policy: true, binding: true, fresh: false, replayed: true, tls_version: 772, group: 1, profile: 1, peer_signature: 0 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: false, identity: true, current_policy: true, binding: true, fresh: false, replayed: true, tls_version: 772, group: 1, profile: 1, peer_signature: 3 }) == 1);
+}
+#[test]
+fn pqc_mask_47() {
+    assert!(pqc_service_reason(PqFacts { verified_provider: true, identity: true, current_policy: true, binding: true, fresh: false, replayed: true, tls_version: 772, group: 1, profile: 1, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: true, identity: true, current_policy: true, binding: true, fresh: false, replayed: true, tls_version: 772, group: 1, profile: 1, peer_signature: 2 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: true, identity: true, current_policy: true, binding: true, fresh: false, replayed: true, tls_version: 772, group: 1, profile: 0, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: true, identity: true, current_policy: true, binding: true, fresh: false, replayed: true, tls_version: 772, group: 1, profile: 7, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: true, identity: true, current_policy: true, binding: true, fresh: false, replayed: true, tls_version: 771, group: 1, profile: 1, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: true, identity: true, current_policy: true, binding: true, fresh: false, replayed: true, tls_version: 772, group: 2, profile: 1, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: true, identity: true, current_policy: true, binding: true, fresh: false, replayed: true, tls_version: 772, group: 1, profile: 1, peer_signature: 0 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: true, identity: true, current_policy: true, binding: true, fresh: false, replayed: true, tls_version: 772, group: 1, profile: 1, peer_signature: 3 }) == 1);
+}
+#[test]
+fn pqc_mask_48() {
+    assert!(pqc_service_reason(PqFacts { verified_provider: false, identity: false, current_policy: false, binding: false, fresh: true, replayed: true, tls_version: 772, group: 1, profile: 1, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: false, identity: false, current_policy: false, binding: false, fresh: true, replayed: true, tls_version: 772, group: 1, profile: 1, peer_signature: 2 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: false, identity: false, current_policy: false, binding: false, fresh: true, replayed: true, tls_version: 772, group: 1, profile: 0, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: false, identity: false, current_policy: false, binding: false, fresh: true, replayed: true, tls_version: 772, group: 1, profile: 7, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: false, identity: false, current_policy: false, binding: false, fresh: true, replayed: true, tls_version: 771, group: 1, profile: 1, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: false, identity: false, current_policy: false, binding: false, fresh: true, replayed: true, tls_version: 772, group: 2, profile: 1, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: false, identity: false, current_policy: false, binding: false, fresh: true, replayed: true, tls_version: 772, group: 1, profile: 1, peer_signature: 0 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: false, identity: false, current_policy: false, binding: false, fresh: true, replayed: true, tls_version: 772, group: 1, profile: 1, peer_signature: 3 }) == 1);
+}
+#[test]
+fn pqc_mask_49() {
+    assert!(pqc_service_reason(PqFacts { verified_provider: true, identity: false, current_policy: false, binding: false, fresh: true, replayed: true, tls_version: 772, group: 1, profile: 1, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: true, identity: false, current_policy: false, binding: false, fresh: true, replayed: true, tls_version: 772, group: 1, profile: 1, peer_signature: 2 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: true, identity: false, current_policy: false, binding: false, fresh: true, replayed: true, tls_version: 772, group: 1, profile: 0, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: true, identity: false, current_policy: false, binding: false, fresh: true, replayed: true, tls_version: 772, group: 1, profile: 7, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: true, identity: false, current_policy: false, binding: false, fresh: true, replayed: true, tls_version: 771, group: 1, profile: 1, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: true, identity: false, current_policy: false, binding: false, fresh: true, replayed: true, tls_version: 772, group: 2, profile: 1, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: true, identity: false, current_policy: false, binding: false, fresh: true, replayed: true, tls_version: 772, group: 1, profile: 1, peer_signature: 0 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: true, identity: false, current_policy: false, binding: false, fresh: true, replayed: true, tls_version: 772, group: 1, profile: 1, peer_signature: 3 }) == 1);
+}
+#[test]
+fn pqc_mask_50() {
+    assert!(pqc_service_reason(PqFacts { verified_provider: false, identity: true, current_policy: false, binding: false, fresh: true, replayed: true, tls_version: 772, group: 1, profile: 1, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: false, identity: true, current_policy: false, binding: false, fresh: true, replayed: true, tls_version: 772, group: 1, profile: 1, peer_signature: 2 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: false, identity: true, current_policy: false, binding: false, fresh: true, replayed: true, tls_version: 772, group: 1, profile: 0, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: false, identity: true, current_policy: false, binding: false, fresh: true, replayed: true, tls_version: 772, group: 1, profile: 7, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: false, identity: true, current_policy: false, binding: false, fresh: true, replayed: true, tls_version: 771, group: 1, profile: 1, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: false, identity: true, current_policy: false, binding: false, fresh: true, replayed: true, tls_version: 772, group: 2, profile: 1, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: false, identity: true, current_policy: false, binding: false, fresh: true, replayed: true, tls_version: 772, group: 1, profile: 1, peer_signature: 0 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: false, identity: true, current_policy: false, binding: false, fresh: true, replayed: true, tls_version: 772, group: 1, profile: 1, peer_signature: 3 }) == 1);
+}
+#[test]
+fn pqc_mask_51() {
+    assert!(pqc_service_reason(PqFacts { verified_provider: true, identity: true, current_policy: false, binding: false, fresh: true, replayed: true, tls_version: 772, group: 1, profile: 1, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: true, identity: true, current_policy: false, binding: false, fresh: true, replayed: true, tls_version: 772, group: 1, profile: 1, peer_signature: 2 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: true, identity: true, current_policy: false, binding: false, fresh: true, replayed: true, tls_version: 772, group: 1, profile: 0, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: true, identity: true, current_policy: false, binding: false, fresh: true, replayed: true, tls_version: 772, group: 1, profile: 7, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: true, identity: true, current_policy: false, binding: false, fresh: true, replayed: true, tls_version: 771, group: 1, profile: 1, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: true, identity: true, current_policy: false, binding: false, fresh: true, replayed: true, tls_version: 772, group: 2, profile: 1, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: true, identity: true, current_policy: false, binding: false, fresh: true, replayed: true, tls_version: 772, group: 1, profile: 1, peer_signature: 0 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: true, identity: true, current_policy: false, binding: false, fresh: true, replayed: true, tls_version: 772, group: 1, profile: 1, peer_signature: 3 }) == 1);
+}
+#[test]
+fn pqc_mask_52() {
+    assert!(pqc_service_reason(PqFacts { verified_provider: false, identity: false, current_policy: true, binding: false, fresh: true, replayed: true, tls_version: 772, group: 1, profile: 1, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: false, identity: false, current_policy: true, binding: false, fresh: true, replayed: true, tls_version: 772, group: 1, profile: 1, peer_signature: 2 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: false, identity: false, current_policy: true, binding: false, fresh: true, replayed: true, tls_version: 772, group: 1, profile: 0, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: false, identity: false, current_policy: true, binding: false, fresh: true, replayed: true, tls_version: 772, group: 1, profile: 7, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: false, identity: false, current_policy: true, binding: false, fresh: true, replayed: true, tls_version: 771, group: 1, profile: 1, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: false, identity: false, current_policy: true, binding: false, fresh: true, replayed: true, tls_version: 772, group: 2, profile: 1, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: false, identity: false, current_policy: true, binding: false, fresh: true, replayed: true, tls_version: 772, group: 1, profile: 1, peer_signature: 0 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: false, identity: false, current_policy: true, binding: false, fresh: true, replayed: true, tls_version: 772, group: 1, profile: 1, peer_signature: 3 }) == 1);
+}
+#[test]
+fn pqc_mask_53() {
+    assert!(pqc_service_reason(PqFacts { verified_provider: true, identity: false, current_policy: true, binding: false, fresh: true, replayed: true, tls_version: 772, group: 1, profile: 1, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: true, identity: false, current_policy: true, binding: false, fresh: true, replayed: true, tls_version: 772, group: 1, profile: 1, peer_signature: 2 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: true, identity: false, current_policy: true, binding: false, fresh: true, replayed: true, tls_version: 772, group: 1, profile: 0, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: true, identity: false, current_policy: true, binding: false, fresh: true, replayed: true, tls_version: 772, group: 1, profile: 7, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: true, identity: false, current_policy: true, binding: false, fresh: true, replayed: true, tls_version: 771, group: 1, profile: 1, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: true, identity: false, current_policy: true, binding: false, fresh: true, replayed: true, tls_version: 772, group: 2, profile: 1, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: true, identity: false, current_policy: true, binding: false, fresh: true, replayed: true, tls_version: 772, group: 1, profile: 1, peer_signature: 0 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: true, identity: false, current_policy: true, binding: false, fresh: true, replayed: true, tls_version: 772, group: 1, profile: 1, peer_signature: 3 }) == 1);
+}
+#[test]
+fn pqc_mask_54() {
+    assert!(pqc_service_reason(PqFacts { verified_provider: false, identity: true, current_policy: true, binding: false, fresh: true, replayed: true, tls_version: 772, group: 1, profile: 1, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: false, identity: true, current_policy: true, binding: false, fresh: true, replayed: true, tls_version: 772, group: 1, profile: 1, peer_signature: 2 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: false, identity: true, current_policy: true, binding: false, fresh: true, replayed: true, tls_version: 772, group: 1, profile: 0, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: false, identity: true, current_policy: true, binding: false, fresh: true, replayed: true, tls_version: 772, group: 1, profile: 7, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: false, identity: true, current_policy: true, binding: false, fresh: true, replayed: true, tls_version: 771, group: 1, profile: 1, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: false, identity: true, current_policy: true, binding: false, fresh: true, replayed: true, tls_version: 772, group: 2, profile: 1, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: false, identity: true, current_policy: true, binding: false, fresh: true, replayed: true, tls_version: 772, group: 1, profile: 1, peer_signature: 0 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: false, identity: true, current_policy: true, binding: false, fresh: true, replayed: true, tls_version: 772, group: 1, profile: 1, peer_signature: 3 }) == 1);
+}
+#[test]
+fn pqc_mask_55() {
+    assert!(pqc_service_reason(PqFacts { verified_provider: true, identity: true, current_policy: true, binding: false, fresh: true, replayed: true, tls_version: 772, group: 1, profile: 1, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: true, identity: true, current_policy: true, binding: false, fresh: true, replayed: true, tls_version: 772, group: 1, profile: 1, peer_signature: 2 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: true, identity: true, current_policy: true, binding: false, fresh: true, replayed: true, tls_version: 772, group: 1, profile: 0, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: true, identity: true, current_policy: true, binding: false, fresh: true, replayed: true, tls_version: 772, group: 1, profile: 7, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: true, identity: true, current_policy: true, binding: false, fresh: true, replayed: true, tls_version: 771, group: 1, profile: 1, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: true, identity: true, current_policy: true, binding: false, fresh: true, replayed: true, tls_version: 772, group: 2, profile: 1, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: true, identity: true, current_policy: true, binding: false, fresh: true, replayed: true, tls_version: 772, group: 1, profile: 1, peer_signature: 0 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: true, identity: true, current_policy: true, binding: false, fresh: true, replayed: true, tls_version: 772, group: 1, profile: 1, peer_signature: 3 }) == 1);
+}
+#[test]
+fn pqc_mask_56() {
+    assert!(pqc_service_reason(PqFacts { verified_provider: false, identity: false, current_policy: false, binding: true, fresh: true, replayed: true, tls_version: 772, group: 1, profile: 1, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: false, identity: false, current_policy: false, binding: true, fresh: true, replayed: true, tls_version: 772, group: 1, profile: 1, peer_signature: 2 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: false, identity: false, current_policy: false, binding: true, fresh: true, replayed: true, tls_version: 772, group: 1, profile: 0, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: false, identity: false, current_policy: false, binding: true, fresh: true, replayed: true, tls_version: 772, group: 1, profile: 7, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: false, identity: false, current_policy: false, binding: true, fresh: true, replayed: true, tls_version: 771, group: 1, profile: 1, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: false, identity: false, current_policy: false, binding: true, fresh: true, replayed: true, tls_version: 772, group: 2, profile: 1, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: false, identity: false, current_policy: false, binding: true, fresh: true, replayed: true, tls_version: 772, group: 1, profile: 1, peer_signature: 0 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: false, identity: false, current_policy: false, binding: true, fresh: true, replayed: true, tls_version: 772, group: 1, profile: 1, peer_signature: 3 }) == 1);
+}
+#[test]
+fn pqc_mask_57() {
+    assert!(pqc_service_reason(PqFacts { verified_provider: true, identity: false, current_policy: false, binding: true, fresh: true, replayed: true, tls_version: 772, group: 1, profile: 1, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: true, identity: false, current_policy: false, binding: true, fresh: true, replayed: true, tls_version: 772, group: 1, profile: 1, peer_signature: 2 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: true, identity: false, current_policy: false, binding: true, fresh: true, replayed: true, tls_version: 772, group: 1, profile: 0, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: true, identity: false, current_policy: false, binding: true, fresh: true, replayed: true, tls_version: 772, group: 1, profile: 7, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: true, identity: false, current_policy: false, binding: true, fresh: true, replayed: true, tls_version: 771, group: 1, profile: 1, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: true, identity: false, current_policy: false, binding: true, fresh: true, replayed: true, tls_version: 772, group: 2, profile: 1, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: true, identity: false, current_policy: false, binding: true, fresh: true, replayed: true, tls_version: 772, group: 1, profile: 1, peer_signature: 0 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: true, identity: false, current_policy: false, binding: true, fresh: true, replayed: true, tls_version: 772, group: 1, profile: 1, peer_signature: 3 }) == 1);
+}
+#[test]
+fn pqc_mask_58() {
+    assert!(pqc_service_reason(PqFacts { verified_provider: false, identity: true, current_policy: false, binding: true, fresh: true, replayed: true, tls_version: 772, group: 1, profile: 1, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: false, identity: true, current_policy: false, binding: true, fresh: true, replayed: true, tls_version: 772, group: 1, profile: 1, peer_signature: 2 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: false, identity: true, current_policy: false, binding: true, fresh: true, replayed: true, tls_version: 772, group: 1, profile: 0, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: false, identity: true, current_policy: false, binding: true, fresh: true, replayed: true, tls_version: 772, group: 1, profile: 7, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: false, identity: true, current_policy: false, binding: true, fresh: true, replayed: true, tls_version: 771, group: 1, profile: 1, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: false, identity: true, current_policy: false, binding: true, fresh: true, replayed: true, tls_version: 772, group: 2, profile: 1, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: false, identity: true, current_policy: false, binding: true, fresh: true, replayed: true, tls_version: 772, group: 1, profile: 1, peer_signature: 0 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: false, identity: true, current_policy: false, binding: true, fresh: true, replayed: true, tls_version: 772, group: 1, profile: 1, peer_signature: 3 }) == 1);
+}
+#[test]
+fn pqc_mask_59() {
+    assert!(pqc_service_reason(PqFacts { verified_provider: true, identity: true, current_policy: false, binding: true, fresh: true, replayed: true, tls_version: 772, group: 1, profile: 1, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: true, identity: true, current_policy: false, binding: true, fresh: true, replayed: true, tls_version: 772, group: 1, profile: 1, peer_signature: 2 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: true, identity: true, current_policy: false, binding: true, fresh: true, replayed: true, tls_version: 772, group: 1, profile: 0, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: true, identity: true, current_policy: false, binding: true, fresh: true, replayed: true, tls_version: 772, group: 1, profile: 7, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: true, identity: true, current_policy: false, binding: true, fresh: true, replayed: true, tls_version: 771, group: 1, profile: 1, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: true, identity: true, current_policy: false, binding: true, fresh: true, replayed: true, tls_version: 772, group: 2, profile: 1, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: true, identity: true, current_policy: false, binding: true, fresh: true, replayed: true, tls_version: 772, group: 1, profile: 1, peer_signature: 0 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: true, identity: true, current_policy: false, binding: true, fresh: true, replayed: true, tls_version: 772, group: 1, profile: 1, peer_signature: 3 }) == 1);
+}
+#[test]
+fn pqc_mask_60() {
+    assert!(pqc_service_reason(PqFacts { verified_provider: false, identity: false, current_policy: true, binding: true, fresh: true, replayed: true, tls_version: 772, group: 1, profile: 1, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: false, identity: false, current_policy: true, binding: true, fresh: true, replayed: true, tls_version: 772, group: 1, profile: 1, peer_signature: 2 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: false, identity: false, current_policy: true, binding: true, fresh: true, replayed: true, tls_version: 772, group: 1, profile: 0, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: false, identity: false, current_policy: true, binding: true, fresh: true, replayed: true, tls_version: 772, group: 1, profile: 7, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: false, identity: false, current_policy: true, binding: true, fresh: true, replayed: true, tls_version: 771, group: 1, profile: 1, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: false, identity: false, current_policy: true, binding: true, fresh: true, replayed: true, tls_version: 772, group: 2, profile: 1, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: false, identity: false, current_policy: true, binding: true, fresh: true, replayed: true, tls_version: 772, group: 1, profile: 1, peer_signature: 0 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: false, identity: false, current_policy: true, binding: true, fresh: true, replayed: true, tls_version: 772, group: 1, profile: 1, peer_signature: 3 }) == 1);
+}
+#[test]
+fn pqc_mask_61() {
+    assert!(pqc_service_reason(PqFacts { verified_provider: true, identity: false, current_policy: true, binding: true, fresh: true, replayed: true, tls_version: 772, group: 1, profile: 1, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: true, identity: false, current_policy: true, binding: true, fresh: true, replayed: true, tls_version: 772, group: 1, profile: 1, peer_signature: 2 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: true, identity: false, current_policy: true, binding: true, fresh: true, replayed: true, tls_version: 772, group: 1, profile: 0, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: true, identity: false, current_policy: true, binding: true, fresh: true, replayed: true, tls_version: 772, group: 1, profile: 7, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: true, identity: false, current_policy: true, binding: true, fresh: true, replayed: true, tls_version: 771, group: 1, profile: 1, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: true, identity: false, current_policy: true, binding: true, fresh: true, replayed: true, tls_version: 772, group: 2, profile: 1, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: true, identity: false, current_policy: true, binding: true, fresh: true, replayed: true, tls_version: 772, group: 1, profile: 1, peer_signature: 0 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: true, identity: false, current_policy: true, binding: true, fresh: true, replayed: true, tls_version: 772, group: 1, profile: 1, peer_signature: 3 }) == 1);
+}
+#[test]
+fn pqc_mask_62() {
+    assert!(pqc_service_reason(PqFacts { verified_provider: false, identity: true, current_policy: true, binding: true, fresh: true, replayed: true, tls_version: 772, group: 1, profile: 1, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: false, identity: true, current_policy: true, binding: true, fresh: true, replayed: true, tls_version: 772, group: 1, profile: 1, peer_signature: 2 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: false, identity: true, current_policy: true, binding: true, fresh: true, replayed: true, tls_version: 772, group: 1, profile: 0, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: false, identity: true, current_policy: true, binding: true, fresh: true, replayed: true, tls_version: 772, group: 1, profile: 7, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: false, identity: true, current_policy: true, binding: true, fresh: true, replayed: true, tls_version: 771, group: 1, profile: 1, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: false, identity: true, current_policy: true, binding: true, fresh: true, replayed: true, tls_version: 772, group: 2, profile: 1, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: false, identity: true, current_policy: true, binding: true, fresh: true, replayed: true, tls_version: 772, group: 1, profile: 1, peer_signature: 0 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: false, identity: true, current_policy: true, binding: true, fresh: true, replayed: true, tls_version: 772, group: 1, profile: 1, peer_signature: 3 }) == 1);
+}
+#[test]
+fn pqc_mask_63() {
+    assert!(pqc_service_reason(PqFacts { verified_provider: true, identity: true, current_policy: true, binding: true, fresh: true, replayed: true, tls_version: 772, group: 1, profile: 1, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: true, identity: true, current_policy: true, binding: true, fresh: true, replayed: true, tls_version: 772, group: 1, profile: 1, peer_signature: 2 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: true, identity: true, current_policy: true, binding: true, fresh: true, replayed: true, tls_version: 772, group: 1, profile: 0, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: true, identity: true, current_policy: true, binding: true, fresh: true, replayed: true, tls_version: 772, group: 1, profile: 7, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: true, identity: true, current_policy: true, binding: true, fresh: true, replayed: true, tls_version: 771, group: 1, profile: 1, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: true, identity: true, current_policy: true, binding: true, fresh: true, replayed: true, tls_version: 772, group: 2, profile: 1, peer_signature: 1 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: true, identity: true, current_policy: true, binding: true, fresh: true, replayed: true, tls_version: 772, group: 1, profile: 1, peer_signature: 0 }) == 1);
+    assert!(pqc_service_reason(PqFacts { verified_provider: true, identity: true, current_policy: true, binding: true, fresh: true, replayed: true, tls_version: 772, group: 1, profile: 1, peer_signature: 3 }) == 1);
+}
+#[test]
+fn pqc_composition() {
+    assert!(secure_service_admission(PqFacts { verified_provider: true, identity: true, current_policy: true, binding: true, fresh: true, replayed: false, tls_version: 772, group: 1, profile: 1, peer_signature: 1 },AdmissionFacts { authenticated: true, read_only: true, schema_valid: true, session_initialized: true, request_replayed: false, request_bytes: 10, tool_id: 1 }) == 0);
+    assert!(secure_service_admission(PqFacts { verified_provider: true, identity: true, current_policy: true, binding: true, fresh: true, replayed: false, tls_version: 772, group: 1, profile: 1, peer_signature: 1 },AdmissionFacts { authenticated: true, read_only: false, schema_valid: true, session_initialized: true, request_replayed: false, request_bytes: 10, tool_id: 1 }) == 5);
+    assert!(secure_service_admission(PqFacts { verified_provider: true, identity: true, current_policy: true, binding: true, fresh: true, replayed: false, tls_version: 772, group: 1, profile: 1, peer_signature: 1 },AdmissionFacts { authenticated: false, read_only: true, schema_valid: true, session_initialized: true, request_replayed: false, request_bytes: 10, tool_id: 1 }) == 1);
+    assert!(secure_service_admission(PqFacts { verified_provider: true, identity: true, current_policy: true, binding: true, fresh: true, replayed: false, tls_version: 772, group: 2, profile: 1, peer_signature: 1 },AdmissionFacts { authenticated: true, read_only: true, schema_valid: true, session_initialized: true, request_replayed: false, request_bytes: 10, tool_id: 1 }) == 104);
+    assert!(secure_service_admission(PqFacts { verified_provider: true, identity: true, current_policy: true, binding: true, fresh: false, replayed: false, tls_version: 772, group: 1, profile: 1, peer_signature: 1 },AdmissionFacts { authenticated: true, read_only: true, schema_valid: true, session_initialized: true, request_replayed: false, request_bytes: 10, tool_id: 1 }) == 101);
+}

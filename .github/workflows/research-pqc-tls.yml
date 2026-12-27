@@ -2,10 +2,10 @@ name: PQC hybrid TLS research
 on:
   pull_request:
     branches: [main]
-    paths: ['research/pqc_tls/**', '.github/workflows/research-pqc-tls.yml']
+    paths: ['research/pqc_tls/**', 'src/pqc_admission.rt', 'main.blood', 'expected-native-tests.txt', '.github/workflows/research-pqc-tls.yml']
   push:
     branches: ['prototype-rattle-*', 'prototype-blood-*', main]
-    paths: ['research/pqc_tls/**', '.github/workflows/research-pqc-tls.yml']
+    paths: ['research/pqc_tls/**', 'src/pqc_admission.rt', 'main.blood', 'expected-native-tests.txt', '.github/workflows/research-pqc-tls.yml']
 permissions:
   contents: read
 jobs:
