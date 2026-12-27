@@ -1,0 +1,19 @@
+rules:
+  - id: public-mcp-python-unsafe-dynamic-execution
+    languages: [python]
+    severity: ERROR
+    message: Avoid unsafe dynamic execution in public research tooling.
+    pattern-either:
+      - pattern: eval(...)
+      - pattern: exec(...)
+      - pattern: os.system(...)
+      - pattern: subprocess.run(..., shell=True, ...)
+      - pattern: subprocess.Popen(..., shell=True, ...)
+  - id: public-mcp-python-unsafe-deserialization
+    languages: [python]
+    severity: ERROR
+    message: Avoid unsafe deserialization in public research tooling.
+    pattern-either:
+      - pattern: pickle.load(...)
+      - pattern: pickle.loads(...)
+      - pattern: yaml.unsafe_load(...)
