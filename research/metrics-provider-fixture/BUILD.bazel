@@ -1,0 +1,7 @@
+load("@rules_cc//cc:cc_library.bzl", "cc_library")
+load("@rattle//bazel:rules.bzl", "rattle_binary")
+# Conditional, test-only C socket/HTTP framing boundary. Foreign fetch/byte
+# semantics are unproved; pinned rule forbids axioms with proved=False.
+# No fallback or production target.
+cc_library(name="metrics_loopback_boundary",srcs=["provider.c"],tags=["manual"])
+rattle_binary(name="metrics_loopback_fixture",root="src/main.rs",srcs=["src/main.rs"],cc_deps=[":metrics_loopback_boundary"],proved=False,fallback=False,tags=["manual"],deps=["@rattle//library/std"])
