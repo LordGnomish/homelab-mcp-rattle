@@ -1,0 +1,16 @@
+{
+  "car_id": 1,
+  "name": "Example",
+  "model": "3",
+  "state": "asleep",
+  "battery_level_pct": 49,
+  "usable_battery_level_pct": 48,
+  "rated_range_km": 300.0,
+  "est_range_km": 290.0,
+  "odometer_km": 12345.6,
+  "outside_temp_c": 12.5,
+  "inside_temp_c": 21.0,
+  "latitude": 1.5,
+  "longitude": 2.5,
+  "recorded_at_utc": "2026-01-31T11:59:59Z"
+}
