@@ -1,0 +1,92 @@
+name: UniFi Rust-dialect comparator (not hosted Rattle-native)
+on:
+  pull_request:
+    branches: [main]
+    paths: ['research/unifi-device-fixture/**', '.github/workflows/research-unifi-device-comparator.yml']
+  push:
+    branches: ['prototype-rattle-*', main]
+    paths: ['research/unifi-device-fixture/**', '.github/workflows/research-unifi-device-comparator.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  rust-comparator-not-native-rattle:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Pinned public source manifest and ordinary Rust toolchain
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(uname -m)" = x86_64
+          src="$GITHUB_WORKSPACE/research/unifi-device-fixture"
+          out="$RUNNER_TEMP/unifi-device-comparator"
+          mkdir -m700 "$out"
+          mkdir "$out/evidence" "$out/home"
+          cd "$src"
+          printf '%s  %s\n' 5dcae069e0f1d53af277bbc067c3901e1af67a99919586a5477ea82c20209673 SHA256SUMS | sha256sum --check
+          sha256sum --check SHA256SUMS | tee "$out/evidence/source-check.txt"
+          # Official version-pinned ordinary Rust comparator, not Rattle.
+          # Only toolchain acquisition before disconnected namespace entry.
+          rustup toolchain install 1.85.1 --profile minimal --no-self-update
+          compiler="$(rustup which --toolchain 1.85.1 rustc)"
+          test -x "$compiler"
+          "$compiler" --version --verbose | tee "$out/evidence/rustc-identity.txt"
+          grep -Fxq 'release: 1.85.1' "$out/evidence/rustc-identity.txt"
+          grep -Fxq 'commit-hash: 4eb161250e340c8f48f66e2b929ef4a5bed7c181' "$out/evidence/rustc-identity.txt"
+          grep -Fxq 'host: x86_64-unknown-linux-gnu' "$out/evidence/rustc-identity.txt"
+          sha256sum "$compiler" | tee "$out/evidence/compiler-sha256.txt"
+          printf '%s\n' "$compiler" > "$out/compiler.path"
+          {
+            git rev-parse HEAD
+            printf '%s\n' 'Hosted standard Rust comparator only; native Rattle/proof claims prohibited.'
+          } | tee "$out/evidence/scope.txt"
+      - name: Compile and run fictional device projections in disconnected namespace
+        shell: bash
+        run: |
+          set -euo pipefail
+          src="$GITHUB_WORKSPACE/research/unifi-device-fixture"
+          out="$RUNNER_TEMP/unifi-device-comparator"
+          compiler="$(cat "$out/compiler.path")"
+          # Root sets up namespace and drops privilege before any candidate
+          # compiler or Python code executes. No credentials or host fallback.
+          sudo --non-interactive unshare --net -- /bin/bash -euo pipefail -c '
+            ip link set lo down
+            test "$(ip -o link show | wc -l)" -eq 1
+            ip -o link show lo | grep -Eq "state DOWN"
+            test -z "$(ip -4 route show default)"
+            test -z "$(ip -6 route show default)"
+            printf "%s\n" "Disposable namespace: loopback down; IPv4/IPv6 default routes absent"
+            exec runuser -u "$1" -- /usr/bin/env -i PATH=/usr/bin:/bin LANG=C.UTF-8 HOME="$4/home" /bin/bash -euo pipefail -c '\''
+              compiler="$1"
+              src="$2"
+              out="$3"
+              /usr/bin/timeout 90s "$compiler" --edition=2021 -D warnings "$src/src/main.rs" -o "$out/unifi-comparator"
+              /usr/bin/timeout 30s /usr/bin/python3 -I "$src/conformance.py" "$out/unifi-comparator" | tee "$out/evidence/conformance.json"
+              /usr/bin/timeout 30s /usr/bin/python3 -I "$src/fence_conformance.py" "$out/unifi-comparator" | tee "$out/evidence/fences.txt"
+            '\'' _ "$2" "$3" "$4"
+          ' _ "$(id -un)" "$compiler" "$src" "$out" | tee "$out/evidence/disconnected-run.txt"
+          grep -Fxq 'Disposable namespace: loopback down; IPv4/IPv6 default routes absent' "$out/evidence/disconnected-run.txt"
+          python3 -I - "$out/evidence/conformance.json" <<'PY'
+          import json,pathlib,sys
+          result=json.loads(pathlib.Path(sys.argv[1]).read_text())
+          if result!={'total':49,'pass':49,'full_projections':18,'denials':31,'synthetic_GET_receipts':31,'failures':[]}:
+              raise SystemExit('UniFi comparator gate mismatch')
+          PY
+          test "$(grep -c '^PASS ' "$out/evidence/fences.txt")" -eq 7
+          grep -Fxq '7/7 candidate-only parser/decimal process fences' "$out/evidence/fences.txt"
+          file "$out/unifi-comparator" | tee "$out/evidence/comparator-file.txt"
+          grep -Eq 'ELF 64-bit LSB (pie )?executable, x86-64' "$out/evidence/comparator-file.txt"
+          sha256sum "$out/unifi-comparator" | tee "$out/evidence/comparator-sha256.txt"
+          echo 'UniFi ordinary Rust comparator 49+7 passed; not hosted Rattle-native or proof.'
+      - name: Preserve comparator evidence only (no binaries or toolchain)
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: rattle-unifi-standard-rust-comparator-${{ github.sha }}
+          path: ${{ runner.temp }}/unifi-device-comparator/evidence/
+          if-no-files-found: warn
+          retention-days: 7
