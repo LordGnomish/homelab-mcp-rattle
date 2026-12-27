@@ -1,0 +1,11 @@
+load("@rattle//bazel:rules.bzl", "rattle_binary")
+
+# Synthetic fixture only, same unproved Rust-dialect stdio research mode as
+# existing native AdGuard/Proxmox fixture. No claim of formal proof.
+rattle_binary(
+    name = "ha_state_fixture",
+    root = "src/main.rs",
+    srcs = ["src/main.rs"],
+    deps = ["@rattle//library/std"],
+    proved = False,
+)

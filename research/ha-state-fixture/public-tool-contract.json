@@ -1,0 +1,47 @@
+{
+  "source_commit": "975519c139b3dd1c315767230f5d208bd7bd2100",
+  "source_refs": [
+    {
+      "path": "crates/home-assistant-mcp/src/lib.rs",
+      "git_blob": "70bd1518890043ce3f48032563019c5e1bb70844"
+    },
+    {
+      "path": "crates/home-assistant-mcp/src/tools.rs",
+      "git_blob": "c99b8372263bbbb968ee877224ab957aa38e8b50"
+    },
+    {
+      "path": "crates/home-assistant-mcp/src/validate.rs",
+      "git_blob": "a6c2c06a714ebd9cb26d14c3300ee35343f36e67"
+    },
+    {
+      "path": "crates/mcp-core/src/project.rs",
+      "git_blob": "d40c392001f8b557cbb695959a4d6e07679cd121"
+    },
+    {
+      "path": "crates/mcp-core/src/project/result.rs",
+      "git_blob": "26f28906de4817f38926593da5aa9d605cf40bb6"
+    }
+  ],
+  "service": "home-assistant-mcp",
+  "tool": "get_state",
+  "inputSchema": {
+    "type": "object",
+    "properties": {
+      "entity_id": {
+        "type": "string",
+        "description": "Entity ID such as light.living_room"
+      }
+    },
+    "required": [
+      "entity_id"
+    ],
+    "additionalProperties": false
+  },
+  "annotations": {
+    "readOnlyHint": true,
+    "destructiveHint": false,
+    "idempotentHint": true,
+    "openWorldHint": false
+  },
+  "fixture_scope": "source-derived ASCII synthetic projection only; actual provider not implemented"
+}
