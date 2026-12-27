@@ -1,0 +1,106 @@
+{
+  "source_commit": "975519c139b3dd1c315767230f5d208bd7bd2100",
+  "source_files": {
+    "crates/proxmox-mcp/src/tools/read.rs": {
+      "sha256": "a09cecf5e3f353a2afe40b82bf5a8f9c2ef7aba6c8d65b145826cf659a5d4df2",
+      "git_blob": "46b404f0a4a1ddb9c1bcc858f87ef944f1c4fb1e"
+    },
+    "crates/proxmox-mcp/src/client.rs": {
+      "sha256": "f113f9429b6117dc8f726f75fc4110f4d6d4fc3b81a303003275545c652481c7",
+      "git_blob": "5a31e31b56bf1eb4a1d870eb2147f157994a451c"
+    },
+    "crates/mcp-core/src/project.rs": {
+      "sha256": "4c0c8509aae5d8522cc21c88b80d8c01e88a5008870ff87221f80ca73999f5a1",
+      "git_blob": "d40c392001f8b557cbb695959a4d6e07679cd121"
+    },
+    "crates/mcp-core/src/project/result.rs": {
+      "sha256": "f8f78daecad571cf8788f9471a82fdb0c3b68da2acf30364fcf9c70a1b3cccaa",
+      "git_blob": "26f28906de4817f38926593da5aa9d605cf40bb6"
+    }
+  },
+  "tools": [
+    {
+      "service": "proxmox-mcp",
+      "name": "proxmox_get_cluster_status",
+      "description": "Get Proxmox VE cluster/standalone status, quorum info, and PVE version.",
+      "annotation_kind": "read_only",
+      "source": "crates/proxmox-mcp/src/tools/read.rs",
+      "line": 249,
+      "source_sha256": "a09cecf5e3f353a2afe40b82bf5a8f9c2ef7aba6c8d65b145826cf659a5d4df2",
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "source_git_blob": "46b404f0a4a1ddb9c1bcc858f87ef944f1c4fb1e",
+      "native_parity": {
+        "Rattle": "missing",
+        "Blood": "missing"
+      },
+      "registry_condition": "always registered; visible according to read-only switch",
+      "default_visible": true,
+      "test_source_name_references": [
+        {
+          "path": "crates/proxmox-mcp/src/main.rs",
+          "test": "read_tools_execute_and_propagate_upstream_errors",
+          "line": 220
+        },
+        {
+          "path": "crates/proxmox-mcp/src/main.rs",
+          "test": "read_tools_show_their_fields_and_no_secret",
+          "line": 624
+        },
+        {
+          "path": "crates/proxmox-mcp/src/main.rs",
+          "test": "every_part_of_an_answer_is_checked",
+          "line": 727
+        }
+      ],
+      "semantic_seed_fixture_ids": [],
+      "semantic_replay_status": "not yet staged; source tests/gates awaiting fixture extraction and exact upstream equivalence"
+    },
+    {
+      "service": "proxmox-mcp",
+      "name": "proxmox_list_nodes",
+      "description": "List all Proxmox VE nodes with online status, CPU, memory, and uptime.",
+      "annotation_kind": "read_only",
+      "source": "crates/proxmox-mcp/src/tools/read.rs",
+      "line": 269,
+      "source_sha256": "a09cecf5e3f353a2afe40b82bf5a8f9c2ef7aba6c8d65b145826cf659a5d4df2",
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "source_git_blob": "46b404f0a4a1ddb9c1bcc858f87ef944f1c4fb1e",
+      "native_parity": {
+        "Rattle": "missing",
+        "Blood": "missing"
+      },
+      "registry_condition": "always registered; visible according to read-only switch",
+      "default_visible": true,
+      "test_source_name_references": [
+        {
+          "path": "crates/proxmox-mcp/src/main.rs",
+          "test": "read_tools_show_their_fields_and_no_secret",
+          "line": 624
+        }
+      ],
+      "semantic_seed_fixture_ids": [],
+      "semantic_replay_status": "not yet staged; source tests/gates awaiting fixture extraction and exact upstream equivalence"
+    }
+  ],
+  "synthetic_only": true
+}
