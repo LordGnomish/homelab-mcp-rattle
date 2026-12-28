@@ -119,7 +119,9 @@ Target file: `.github/workflows/research-native-stdio.yml` (apply only after PR 
               || ! python3 -I project/security/bazel_cache_key.py verify-manifest \
                 "$RUNNER_TEMP/rattle-disk-cache" \
                 --manifest "$RUNNER_TEMP/rattle-cache-manifest.json" \
-                --expected-key "${{ steps.cache-key.outputs.key }}" > "$RUNNER_TEMP/rattle-evidence/cache-verify.json"; then
+                --expected-key "${{ steps.cache-key.outputs.key }}" \
+                --signature "$RUNNER_TEMP/rattle-cache-manifest.json.sig" \
+                --public-key project/security/cache-manifest-signing.pub > "$RUNNER_TEMP/rattle-evidence/cache-verify.json"; then
              echo "::warning::Restored cache failed attestation or integrity verification; wiping for clean cold proof."
              rm -rf "$RUNNER_TEMP/rattle-disk-cache" "$RUNNER_TEMP/rattle-cache-manifest.json"
            else
@@ -142,6 +144,6 @@ Target file: `.github/workflows/research-native-stdio.yml` (apply only after PR 
 
 ## 5. Test Plan
 
-1. **Unit & negative tests (31/31 passing locally in `security/`):** Full-hash key determinism/sensitivity, missing/empty lockfile rejection, broken directory layout rejection (missing `ac/`, flat depth-1 files, invalid shards), invalid `ActionResult` protobuf rejection, missing/size-mismatched AC-to-CAS rejection, poisoned CAS digest rejection, unmanifested AC injection rejection, and Ed25519 signature positive/negative tests (valid sig, wrong key, tampered manifest).
+1. **Unit & negative tests (34/34 passing locally in `security/`):** Full-hash key determinism/sensitivity, missing/empty lockfile rejection, broken directory layout rejection (missing `ac/`, flat depth-1 files, invalid shards), invalid `ActionResult` protobuf rejection, missing/size-mismatched AC-to-CAS rejection, poisoned CAS digest rejection, unmanifested AC injection rejection, and Ed25519 signature positive/negative tests (valid sig, wrong key, tampered manifest). Fail-closed CLI negatives: `verify-manifest` requires `--signature` and `--public-key` (unsigned, partial, missing-signature-file, and tampered manifests rejected), `verify-cache --skip-cas-digests` no longer exists and CAS SHA-256 is always checked, and trailing-newline key inputs, digest filenames, and shard names are rejected (`fullmatch`, so regex `$` cannot accept a final newline).
 2. **Completed local empirical proofs (sanitized raw logs on PR #6):** Real Bazel 9.3.1 7.44 GB cache verified (95 AC, 12,508 refs, 9,049 CAS, 0 violations), `zstd -3` archive = 1.487 GiB (local archive 4.86s, local extract 10.97s), PR read-only zero-write proof (`chmod -R a-w`, 9,144 -> 9,144 files, `ZERO_WRITES=True`), and targeted `mcp_stdio` CAS poison test proving Bazel silently outputs poisoned bytes while `verify-manifest` blocks it.
 3. **Next step (hosted measurement, gated on review & owner approval):** Measure hosted `ubuntu-26.04` cold vs. warm wall time and `actions/cache` upload/download transfer time on identical hosted runner hardware.

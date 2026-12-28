@@ -9,10 +9,10 @@ import re
 import subprocess
 import sys
 
-HEX2_RE = re.compile(r"^[0-9a-f]{2}$")
-HEX40_RE = re.compile(r"^[0-9a-f]{40}$")
-HEX64_RE = re.compile(r"^[0-9a-f]{64}$")
-TOKEN_RE = re.compile(r"^[A-Za-z0-9._-]+$")
+HEX2_RE = re.compile(r"[0-9a-f]{2}")
+HEX40_RE = re.compile(r"[0-9a-f]{40}")
+HEX64_RE = re.compile(r"[0-9a-f]{64}")
+TOKEN_RE = re.compile(r"[A-Za-z0-9._-]+")
 MAX_AC_ENTRY_BYTES = 16 * 1024 * 1024
 MAX_TREE_BYTES = 64 * 1024 * 1024
 EMPTY_SHA256 = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
@@ -83,13 +83,13 @@ def compute_cache_key(
     schema: str = "v1",
 ) -> dict[str, object]:
     """Compute a full-256-bit cache key with zero hash truncation and fail-closed lockfile checks."""
-    require(bool(TOKEN_RE.match(schema)), "invalid schema token")
-    require(bool(TOKEN_RE.match(os_id)), "invalid os_id token")
-    require(bool(TOKEN_RE.match(arch)), "invalid arch token")
-    require(bool(TOKEN_RE.match(abi)), "invalid abi token")
-    require(bool(HEX40_RE.match(rattle_commit)), "rattle_commit must be 40-char lowercase hex")
-    require(bool(HEX64_RE.match(compiler_sha256)), "compiler_sha256 must be 64-char lowercase hex")
-    require(bool(HEX64_RE.match(bazel_sha256)), "bazel_sha256 must be 64-char lowercase hex")
+    require(bool(TOKEN_RE.fullmatch(schema)), "invalid schema token")
+    require(bool(TOKEN_RE.fullmatch(os_id)), "invalid os_id token")
+    require(bool(TOKEN_RE.fullmatch(arch)), "invalid arch token")
+    require(bool(TOKEN_RE.fullmatch(abi)), "invalid abi token")
+    require(bool(HEX40_RE.fullmatch(rattle_commit)), "rattle_commit must be 40-char lowercase hex")
+    require(bool(HEX64_RE.fullmatch(compiler_sha256)), "compiler_sha256 must be 64-char lowercase hex")
+    require(bool(HEX64_RE.fullmatch(bazel_sha256)), "bazel_sha256 must be 64-char lowercase hex")
 
     lock_digest, lock_hashes = hash_file_set(root, lock_files, label="lock file")
     workflow_digest, workflow_hashes = hash_file_set(root, workflow_files, label="workflow file")
@@ -174,7 +174,7 @@ def _parse_digest(buf: bytes) -> tuple[str, int]:
         elif fnum == 2:
             require(wtype == 0 and isinstance(val, int), "Digest.size_bytes must be varint")
             size_bytes = val
-    require(digest_hash is not None and bool(HEX64_RE.match(digest_hash)), f"invalid Digest.hash: {digest_hash!r}")
+    require(digest_hash is not None and bool(HEX64_RE.fullmatch(digest_hash)), f"invalid Digest.hash: {digest_hash!r}")
     require(size_bytes >= 0, f"negative Digest.size_bytes: {size_bytes}")
     return digest_hash, size_bytes
 
@@ -272,7 +272,7 @@ def _scan_sharded_dir(cache_dir: Path, subdir: str, violations: list[str]) -> di
         if not shard.is_dir():
             violations.append(f"broken cache layout: unexpected non-directory at depth 1: {rel_shard}")
             continue
-        if not HEX2_RE.match(shard.name):
+        if not HEX2_RE.fullmatch(shard.name):
             violations.append(f"broken cache layout: invalid shard name: {rel_shard}")
             continue
         for item in sorted(shard.iterdir()):
@@ -286,7 +286,7 @@ def _scan_sharded_dir(cache_dir: Path, subdir: str, violations: list[str]) -> di
             if not item.is_file():
                 violations.append(f"non-regular file in {subdir}: {rel_item}")
                 continue
-            if not HEX64_RE.match(item.name):
+            if not HEX64_RE.fullmatch(item.name):
                 violations.append(f"non-sha256 filename in {subdir}: {rel_item}")
                 continue
             if item.name[:2] != shard.name:
@@ -299,10 +299,12 @@ def _scan_sharded_dir(cache_dir: Path, subdir: str, violations: list[str]) -> di
 def verify_disk_cache(
     cache_dir: Path,
     *,
-    check_cas_digests: bool = True,
     require_non_empty: bool = True,
 ) -> dict[str, object]:
-    """Fail-closed layout, ActionResult protobuf, AC-to-CAS binding, and CAS digest verifier."""
+    """Fail-closed layout, ActionResult protobuf, AC-to-CAS binding, and CAS digest verifier.
+
+    CAS SHA-256 digests are always verified; there is deliberately no option to skip them.
+    """
     if not cache_dir.exists():
         return {
             "status": "miss",
@@ -342,14 +344,13 @@ def verify_disk_cache(
     cas_verified_hashes: set[str] = set()
     for digest_hex, cas_path in cas_entries.items():
         cas_sizes[digest_hex] = cas_path.stat().st_size
-        if check_cas_digests:
-            actual = sha256_file(cas_path)
-            if actual != digest_hex:
-                violations.append(
-                    f"cas digest mismatch: cas/{digest_hex[:2]}/{digest_hex} expected={digest_hex} actual={actual}"
-                )
-            else:
-                cas_verified_hashes.add(digest_hex)
+        actual = sha256_file(cas_path)
+        if actual != digest_hex:
+            violations.append(
+                f"cas digest mismatch: cas/{digest_hex[:2]}/{digest_hex} expected={digest_hex} actual={actual}"
+            )
+        else:
+            cas_verified_hashes.add(digest_hex)
 
     # Parse every AC entry as REAPI v2 ActionResult protobuf and verify AC-to-CAS bindings
     ac_cas_refs_checked = 0
@@ -394,13 +395,6 @@ def verify_disk_cache(
                 violations.append(
                     f"ac/{ac_hex[:2]}/{ac_hex} CAS size mismatch for {ref_hash}: expected={ref_size} actual={actual_size}"
                 )
-            elif not check_cas_digests:
-                # Always verify SHA-256 of referenced CAS blobs even if full scan skipped
-                actual_hash = sha256_file(cas_entries[ref_hash])
-                if actual_hash != ref_hash:
-                    violations.append(
-                        f"ac/{ac_hex[:2]}/{ac_hex} referenced CAS digest mismatch: {ref_hash} actual={actual_hash}"
-                    )
 
     return {
         "status": "ok" if not violations else "poisoned",
@@ -413,7 +407,7 @@ def verify_disk_cache(
 
 def build_cache_manifest(cache_dir: Path, *, cache_key: str) -> dict[str, object]:
     """Build a deterministic manifest binding cache_key to exact AC and CAS inventories."""
-    report = verify_disk_cache(cache_dir, check_cas_digests=True, require_non_empty=True)
+    report = verify_disk_cache(cache_dir, require_non_empty=True)
     require(report["status"] == "ok", f"cannot build manifest for invalid cache: {report['violations'][:3]}")
     ac_map: dict[str, str] = {}
     for p in sorted((cache_dir / "ac").rglob("*")):
@@ -454,7 +448,7 @@ def verify_cache_manifest(cache_dir: Path, manifest: dict[str, object], *, expec
     if manifest.get("manifest_sha256") != sha256_bytes(canonical):
         violations.append("manifest_sha256 self-digest mismatch")
 
-    disk_report = verify_disk_cache(cache_dir, check_cas_digests=True, require_non_empty=True)
+    disk_report = verify_disk_cache(cache_dir, require_non_empty=True)
     if disk_report["status"] != "ok":
         violations.extend(disk_report["violations"])  # type: ignore[arg-type]
     else:
@@ -526,7 +520,6 @@ def main(argv: list[str] | None = None) -> int:
 
     p_ver = sub.add_parser("verify-cache")
     p_ver.add_argument("cache_dir", type=Path)
-    p_ver.add_argument("--skip-cas-digests", action="store_true")
 
     p_bm = sub.add_parser("build-manifest")
     p_bm.add_argument("cache_dir", type=Path)
@@ -537,8 +530,9 @@ def main(argv: list[str] | None = None) -> int:
     p_vm.add_argument("cache_dir", type=Path)
     p_vm.add_argument("--manifest", type=Path, required=True)
     p_vm.add_argument("--expected-key", required=True)
-    p_vm.add_argument("--signature", type=Path)
-    p_vm.add_argument("--public-key", type=Path)
+    # Fail closed: a manifest is only trusted with a valid detached Ed25519 signature.
+    p_vm.add_argument("--signature", type=Path, required=True)
+    p_vm.add_argument("--public-key", type=Path, required=True)
 
     args = parser.parse_args(argv)
     if args.cmd == "compute-key":
@@ -558,7 +552,7 @@ def main(argv: list[str] | None = None) -> int:
         return 0
 
     if args.cmd == "verify-cache":
-        report = verify_disk_cache(args.cache_dir, check_cas_digests=not args.skip_cas_digests)
+        report = verify_disk_cache(args.cache_dir)
         print(json.dumps(report, indent=2, sort_keys=True))
         return 0 if report["status"] in {"ok", "miss"} else 1
 
@@ -568,13 +562,14 @@ def main(argv: list[str] | None = None) -> int:
         print(json.dumps({"manifest_sha256": manifest["manifest_sha256"], "ac": len(manifest["ac_entries"]), "cas": len(manifest["cas_entries"])}))
         return 0
 
-    if args.signature or args.public_key:
-        if not (args.signature and args.public_key):
-            print(json.dumps({"status": "poisoned", "violations": ["both --signature and --public-key are required"]}))
-            return 1
-        if not verify_ed25519_signature(args.manifest, args.signature, args.public_key):
-            print(json.dumps({"status": "poisoned", "violations": ["invalid Ed25519 manifest signature"]}))
-            return 1
+    try:
+        signature_ok = verify_ed25519_signature(args.manifest, args.signature, args.public_key)
+    except (ValueError, OSError) as exc:
+        print(json.dumps({"status": "poisoned", "violations": [f"manifest signature verification failed: {exc}"]}))
+        return 1
+    if not signature_ok:
+        print(json.dumps({"status": "poisoned", "violations": ["invalid Ed25519 manifest signature"]}))
+        return 1
 
     manifest = json.loads(args.manifest.read_text(encoding="utf-8"))
     report = verify_cache_manifest(args.cache_dir, manifest, expected_key=args.expected_key)

@@ -2,12 +2,14 @@
 from __future__ import annotations
 
 import hashlib
+import inspect
 import json
 from pathlib import Path
 import subprocess
 import tempfile
 import unittest
 
+import bazel_cache_key
 from bazel_cache_key import (
     build_cache_manifest,
     compute_cache_key,
@@ -246,6 +248,116 @@ class BazelCacheKeyTests(unittest.TestCase):
             # Negative: tampered manifest fails signature
             manifest_path.write_text(manifest_path.read_text(encoding="utf-8") + " ", encoding="utf-8")
             self.assertFalse(verify_ed25519_signature(manifest_path, sig, pub))
+
+    def _cli(self, *args: str) -> subprocess.CompletedProcess[str]:
+        script = Path(inspect.getfile(bazel_cache_key))
+        return subprocess.run(
+            ["python3", "-I", str(script), *args],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+
+    def _sign(self, root: Path, manifest_path: Path) -> tuple[Path, Path]:
+        priv = root / "main.key"
+        pub = root / "main.pub"
+        sig = root / "cache-manifest.json.sig"
+        subprocess.run(["openssl", "genpkey", "-algorithm", "ED25519", "-out", str(priv)], check=True, capture_output=True)
+        subprocess.run(["openssl", "pkey", "-in", str(priv), "-pubout", "-out", str(pub)], check=True, capture_output=True)
+        subprocess.run(
+            ["openssl", "pkeyutl", "-sign", "-inkey", str(priv), "-rawin", "-in", str(manifest_path), "-out", str(sig)],
+            check=True,
+            capture_output=True,
+        )
+        return sig, pub
+
+    def test_negative_cli_verify_manifest_requires_valid_signature(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            cache_dir = root / "disk-cache"
+            self._make_valid_cache(cache_dir)
+            key = "rattle-bazel-v1-ubuntu-26.04-x86_64-glibc-2.40-" + ("a" * 64)
+            manifest = build_cache_manifest(cache_dir, cache_key=key)
+            manifest_path = root / "cache-manifest.json"
+            manifest_path.write_text(json.dumps(manifest, indent=2, sort_keys=True), encoding="utf-8")
+            sig, pub = self._sign(root, manifest_path)
+            base = ["verify-manifest", str(cache_dir), "--manifest", str(manifest_path), "--expected-key", key]
+
+            # Positive: signed manifest accepted
+            ok = self._cli(*base, "--signature", str(sig), "--public-key", str(pub))
+            self.assertEqual(ok.returncode, 0, ok.stdout + ok.stderr)
+            self.assertEqual(json.loads(ok.stdout)["status"], "ok")
+
+            # Negative: unsigned manifest (no --signature/--public-key) rejected
+            unsigned = self._cli(*base)
+            self.assertNotEqual(unsigned.returncode, 0)
+            self.assertNotIn('"status": "ok"', unsigned.stdout)
+
+            # Negative: only one of signature / public key rejected
+            self.assertNotEqual(self._cli(*base, "--signature", str(sig)).returncode, 0)
+            self.assertNotEqual(self._cli(*base, "--public-key", str(pub)).returncode, 0)
+
+            # Negative: missing signature file rejected
+            missing = self._cli(*base, "--signature", str(root / "absent.sig"), "--public-key", str(pub))
+            self.assertEqual(missing.returncode, 1, missing.stdout + missing.stderr)
+            self.assertEqual(json.loads(missing.stdout)["status"], "poisoned")
+
+            # Negative: tampered manifest rejected even with the original signature
+            manifest_path.write_text(manifest_path.read_text(encoding="utf-8") + " ", encoding="utf-8")
+            tampered = self._cli(*base, "--signature", str(sig), "--public-key", str(pub))
+            self.assertEqual(tampered.returncode, 1, tampered.stdout + tampered.stderr)
+            self.assertIn("invalid Ed25519 manifest signature", tampered.stdout)
+
+    def test_negative_cli_cannot_skip_cas_digest_checks(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            cache_dir = Path(td) / "disk-cache"
+            _, cas_file, _ = self._make_valid_cache(cache_dir)
+            cas_file.write_bytes(b"POISONED_BYTES")
+            self.assertNotIn("check_cas_digests", inspect.signature(verify_disk_cache).parameters)
+
+            plain = self._cli("verify-cache", str(cache_dir))
+            self.assertEqual(plain.returncode, 1, plain.stdout + plain.stderr)
+            self.assertIn("cas digest mismatch", plain.stdout)
+
+            skipped = self._cli("verify-cache", str(cache_dir), "--skip-cas-digests")
+            self.assertEqual(skipped.returncode, 2, skipped.stdout + skipped.stderr)
+            self.assertIn("unrecognized arguments: --skip-cas-digests", skipped.stderr)
+
+    def test_negative_trailing_newline_rejected_in_key_inputs_and_names(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            root = self._make_repo(Path(td))
+            base = dict(
+                root=root,
+                os_id="ubuntu-26.04",
+                arch="x86_64",
+                abi="glibc-2.40",
+                rattle_commit=RATTLE_COMMIT,
+                compiler_sha256=COMPILER_SHA,
+                bazel_sha256=BAZEL_SHA,
+                lock_files=["MODULE.bazel"],
+                workflow_files=[".github/workflows/native.yml"],
+            )
+            compute_cache_key(**base)
+            for field, value in (
+                ("os_id", "ubuntu-26.04\n"),
+                ("arch", "x86_64\n"),
+                ("abi", "glibc-2.40\n"),
+                ("schema", "v1\n"),
+                ("rattle_commit", RATTLE_COMMIT + "\n"),
+                ("compiler_sha256", COMPILER_SHA + "\n"),
+                ("bazel_sha256", BAZEL_SHA + "\n"),
+            ):
+                with self.subTest(field=field), self.assertRaises(ValueError):
+                    compute_cache_key(**{**base, field: value})
+
+            # Trailing newline in CAS filename / shard name must be rejected by the layout scan
+            cache_dir = Path(td) / "disk-cache"
+            _, cas_file, digest = self._make_valid_cache(cache_dir)
+            self.assertEqual(verify_disk_cache(cache_dir)["status"], "ok")
+            cas_file.rename(cas_file.with_name(digest + "\n"))
+            r = verify_disk_cache(cache_dir)
+            self.assertEqual(r["status"], "poisoned")
+            self.assertTrue(any("non-sha256 filename" in v for v in r["violations"]), r["violations"])
 
 
 if __name__ == "__main__":
