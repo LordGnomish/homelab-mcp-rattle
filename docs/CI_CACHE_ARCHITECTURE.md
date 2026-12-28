@@ -6,9 +6,9 @@ Status: **Draft design & source-only proposal** (does not modify PR #2, reposito
 
 ## 1. Measured Bottleneck (Real Numbers & Sources)
 
-### 1.1 Hosted GitHub Actions Baseline
-- **Source 1:** GitHub Actions run `52266802383` (job `161633701575`, `ubuntu-26.04`, 16 GB RAM, commit `9fc27e8e6f5c378e98f6586f5c7c487298dfd34a`, workflow `.github/workflows/research-native-stdio.yml` on draft PR #2).
-- **Total job wall time:** 11m 39s (`09:31:49Z` to `09:43:28Z`; 11m 36s reported from run start).
+### 1.1 Hosted GitHub Actions Baseline (`ubuntu-26.04`, 4 vCPU, 16 GB RAM)
+- **Source 1:** GitHub Actions run `52266802383` (job `161633701575`, commit `9fc27e8e6f5c378e98f6586f5c7c487298dfd34a`, workflow `.github/workflows/research-native-stdio.yml` on draft PR #2).
+- **Total job wall time:** 11m 39s (`09:31:49Z` to `09:43:28Z`; 11m 36s from run start).
 - **Step breakdown:**
   - Checkouts (`project` + `anthropics/rattle@3237c149`): **13s**
   - Compiler + Bazel 9.3.1 download & SHA-256 verification: **5s**
@@ -29,149 +29,119 @@ Status: **Draft design & source-only proposal** (does not modify PR #2, reposito
     - Remaining `@rattle//*` actions (`typing`, `os`, `access`, `checked_linux_logic`, etc.): **42.6s** (6.5%)
   - **Project `//:admission*` + `//:pqc_admission*` actions: 31.3s (4.8% of step time)**
     - Test execution itself: `//:admission_test` **0.2s**, `//:pqc_admission_test` **0.4s**
-- **Source 2 (Cross-check):** Newer run `52269279930` (job `161641940173`, commit `8baf92e3`) completed Bazel test in **513.093s** (Critical Path **248.25s**, 99 processes) and `mcp_stdio` build in **17.255s** (55 action cache hits).
-- **Two secondary overheads in the current workflow:**
-  1. `--jobs=1` serializes independent actions, pushing cold wall time to ~2x the Critical Path (653s vs 315s).
-  2. `--batch` tears down the Bazel JVM between `test` and `build`, forcing a second cold JVM startup + 174-package load (~12s wasted per run).
+- **Source 2 (Cross-check):** Newer hosted run `52269279930` (job `161641940173`, commit `8baf92e3`) completed Bazel test in **513.093s** (Critical Path **248.25s**, 99 processes) and `mcp_stdio` build in **17.255s** (55 action cache hits).
 
-### 1.2 Isolated Disposable Cold/Warm/Incremental Benchmark
-Measured in a disposable `/tmp` directory on Linux x86_64 AVX2 (8 vCPU, 16 GB RAM) using the exact baseline commits (`9fc27e8e` + `anthropics/rattle@3237c149`), verified `rattle-0.2.0` (`f33002fb...`), and `bazel-9.3.1` (`7f775b54...`), with `--jobs=2` and a persistent Bazel server within the step (shut down at step end):
+### 1.2 Isolated Local Benchmark (Separate Hardware — Do Not Compare Cold Time Directly Against Hosted Runner)
+Measured in a disposable `/tmp` directory on a separate local Linux `x86_64` AVX2 VM (8 vCPU, 16 GB RAM) using the exact baseline commits (`9fc27e8e` + `anthropics/rattle@3237c149`), verified `rattle-0.2.0` (`f33002fb...`), and `bazel-9.3.1` (`7f775b54...`), with `--jobs=2` and a persistent Bazel server within the step (shut down at step end). Sanitized raw logs are posted on PR #6 for independent inspection.
 
-| Scenario | `bazel test` Elapsed | `bazel build //:mcp_stdio` | Action Cache Hits | `mcp_stdio` SHA-256 |
-|---|---:|---:|---|---|
-| **Cold** (populate `--disk_cache`) | **367.83s** (CP 186.87s) | **5.59s** (CP 4.96s) | 0 (90 sandbox + 5 sandbox) | `7ef98982...5963eb0ab` |
-| **Warm identical** (fresh `output_base`, RO `--disk_cache`) | **5.76s** | **0.50s** (CP 0.03s) | All test + 5 build disk cache hits | `7ef98982...5963eb0ab` (**exact match**) |
-| **Warm PR incremental** (fresh `output_base`, edit `src/admission.rt`, RO `--disk_cache`) | **11.28s** (CP 5.02s) | **0.51s** (CP 0.03s) | **80 disk cache hits**, 10 sandbox | Passed 32+65+20 tests |
+| Local Scenario (8 vCPU, `--jobs=2`) | `bazel test` Elapsed | `bazel build //:mcp_stdio` | Cache / Integrity Result |
+|---|---:|---:|---|
+| **Local Cold** (populate `--disk_cache`) | **343.64s** | **5.58s** | `mcp_stdio` SHA-256 `7ef98982...5963eb0ab` |
+| **Local Verifier on Real Cache** (`verify-cache` + `build-manifest`) | **14.08s** (both combined) | — | **95 AC protos**, **12,508 AC-to-CAS refs**, **9,049 CAS SHA-256s**: `status: ok`, 0 violations |
+| **Local Warm PR Incremental + RO Proof** (fresh `output_base`, `chmod -R a-w`, edit `src/admission.rt`, `--noremote_upload_local_results`) | **10.71s** | **0.50s** | **9,144 -> 9,144 files, `ZERO_WRITES=True`** (before/after full SHA-256 tree hash identical) |
+| **Targeted Materialized-CAS Poison Test** (corrupt `cas/7e/7ef98982...`, the `mcp_stdio` binary) | Verifier RC **1**; Bazel RC **0** | **5.10s** | **Critical finding:** Bazel 9.3.1 silently materialized the poisoned 25-byte file (`825db15d...`) and reported success; `bazel_cache_key.py verify-manifest` rejected it immediately with 3 violations (CAS digest mismatch + 2 AC size mismatches) |
 
-**Critical sizing finding from real measurement:**
-- Raw uncompressed `--disk_cache` after a full cold run is **7.0 GB** (`7,435,515,746` bytes across `9,144` files: `ac/` = 95 files / 748 KB; `cas/` = 9,049 files / 7.0 GB).
-- Top 4 proof-artifact CAS blobs alone total **2.69 GB** (881 MB, 864 MB, 518 MB, 424 MB); the `rattle` compiler binary is 112 MB.
-- Because GitHub Actions enforces a **10 GB per-repository total cache cap**, caching a 7.0 GB raw directory without scoping/compression budgeting risks immediate LRU eviction.
+**Measured Archive Size & Local Compression Timing:**
+- Raw uncompressed `--disk_cache`: **7,435,515,768 bytes** (6.925 GiB / 7.44 GB, 9,144 files: `ac/` 95 files / 748 KB, `cas/` 9,049 files / 6.92 GiB). Because 89.9% of the build is upstream `@rattle//library/*`, stdlib proof artifacts ARE the bulk of this size; warming only `@rattle//library/std:std` does **not** meaningfully shrink the cache.
+- **Measured `zstd -3` compressed tar archive:** **1,596,715,208 bytes (1,522.75 MiB / 1.487 GiB)** — a **4.66x compression ratio**, fitting comfortably within GitHub Actions' 10 GB per-repository total cache cap (1 active exact-key entry = ~1.49 GiB).
+- **Local archive / extract timing (local 8-vCPU NVMe only — NOT hosted transfer time):** local `zstd -3` archive **4.86s**, local extract **10.97s**.
 
-**What was NOT measured (explicitly noted, zero invented numbers):**
-1. GitHub-hosted `ubuntu-26.04` network upload/download time for `actions/cache` and exact `zstd`-compressed archive size of the 7.0 GB `--disk_cache` (must be measured on the first trusted `main` warm run before enabling PR restore broadly).
-2. Targeted CAS corruption of an actively materialized output blob under Bazel 9.3.1 (in our disposable probe, the corrupted CAS/AC files were unmaterialized/unreferenced by the probed target, demonstrating that Bazel does **not** proactively scan unused cache blobs — which is why `security/bazel_cache_key.py verify-cache` performs explicit pre-use CAS SHA-256 verification).
+**What is NOT measured locally (next step after PR #6 fixes are accepted):**
+- Hosted GitHub Actions `ubuntu-26.04` cold vs. warm wall time on identical 4-vCPU runner hardware, plus hosted `actions/cache` network upload/download transfer time.
 
 ---
 
-## 2. Public Read-Only Cache Restore Design
+## 2. Public Read-Only Cache Restore & Trust Design
 
 - **No public home runner, no private LAN exposure:** All public repo CI stays strictly on ephemeral GitHub-hosted runners.
-- **Trusted writer isolation:**
-  - `actions/cache/save` runs **only** on `push` to `refs/heads/main` (or a maintainer-triggered `workflow_dispatch` on `main`).
-  - `pull_request` runs execute **only** `actions/cache/restore` and pass `--noremote_upload_local_results` to Bazel so PR jobs cannot mutate the local cache directory or save back to GitHub cache.
-- **Exact-input cache key (zero fuzzy `restore-keys`):**
-  - Computed fail-closed by `python3 -I security/bazel_cache_key.py compute-key`:
-    `rattle-bazel-v1-<os>-<arch>-<abi>-r<rattle12>-c<compiler16>-b<bazel16>-l<lock16>-w<workflow16>`
-  - Key inputs: OS ID, CPU arch, glibc/ABI version, 40-char `anthropics/rattle` commit, 64-char verified `rattle` compiler SHA-256, 64-char `bazel` binary SHA-256, SHA-256 of `MODULE.bazel` / lockfiles, and SHA-256 of the workflow file (including all pinned action commit SHAs).
-  - **No `restore-keys:` prefix fallback.** Any change to compiler, Bazel, lockfile, or workflow pin fails closed to a clean cold proof.
-- **10 GB quota hygiene:**
-  - On `main`, warm **only** the immutable upstream stdlib (`bazel build @rattle//library/std:std`) into `--disk_cache` before `actions/cache/save` (or bound with `--experimental_disk_cache_max_size`), preventing per-PR project churn from bloating the cache.
-  - Record compressed cache size on the first `main` run; if compressed size exceeds 3.5 GB, split or disable hosted cache and keep `--jobs=2` + persistent in-step Bazel server (~370s cold, ~45% faster than 653s with zero cache storage).
-- **Pre-use integrity check & poisoned-cache defense:**
-  - After `actions/cache/restore`, run `python3 -I security/bazel_cache_key.py verify-cache "$RUNNER_TEMP/rattle-disk-cache"`.
-  - If verification returns `poisoned` (any CAS SHA-256 mismatch, symlink, or invalid AC entry), wipe `$RUNNER_TEMP/rattle-disk-cache`, emit a loud warning in the evidence bundle, and fall back to a clean cold build.
+- **Full-hash exact-input cache key (zero truncation, fail-closed lockfiles):**
+  - Computed by `python3 -I security/bazel_cache_key.py compute-key`:
+    `rattle-bazel-v1-<os>-<arch>-<abi>-<full_64_char_sha256_of_canonical_exact_inputs>`
+  - Canonical input JSON includes full 40-char `anthropics/rattle` commit, full 64-char verified `rattle` compiler SHA-256, full 64-char `bazel` binary SHA-256, full per-file and combined SHA-256 of required lock files (`MODULE.bazel`, etc. — empty or missing lock files fail closed), and full SHA-256 of the workflow file (including all pinned 40-char action SHAs).
+  - **No `restore-keys:` prefix fallback.** Any input change fails closed to a clean cold proof.
+- **Trusted writer isolation & PR zero-write enforcement:**
+  - `actions/cache/save` runs **only** on `push` to `refs/heads/main`.
+  - `pull_request` runs execute **only** `actions/cache/restore`, `chmod -R a-w` on the restored cache dir, and pass `--noremote_upload_local_results` to Bazel.
+- **Fail-closed AC-to-CAS protobuf verification, trusted manifest, and `main` signature:**
+  - Because our live targeted poison test proved Bazel 9.3.1 `--disk_cache` silently materializes a corrupted CAS binary, **restoring a cache without pre-use verification is unsafe**.
+  - On `main` (writer): `bazel_cache_key.py build-manifest` validates layout, parses every REAPI v2 `ActionResult` and `Tree` protobuf, verifies all AC-to-CAS digest & size bindings, hashes every CAS blob, and writes deterministic `cache-manifest.json`.
+  - On PR (reader): before invoking Bazel, verify the trusted `main` signature on `cache-manifest.json`, then run `bazel_cache_key.py verify-manifest` (strict depth-2 layout, full `ActionResult`/`Tree` protobuf + AC-to-CAS binding, 1:1 manifest inventory match, full CAS SHA-256). On any violation, wipe the cache directory and fall back to a clean cold proof.
+- **Implementation status — what is implemented now vs. what requires owner approval/secret:**
+  - **Implemented & unit-tested now:** Full-hash key builder, strict layout checker, REAPI v2 `ActionResult`/`Tree` protobuf parser, AC-to-CAS binding verifier, manifest builder/verifier, and OpenSSL **Ed25519** detached signature verifier (`verify_ed25519_signature`, tested with ephemeral keypairs in `security/test_bazel_cache_key.py`).
+  - **Recommended live hosted signing (zero static secret, requires owner approval of workflow permissions on `main` only):** GitHub OIDC Artifact Attestation (`actions/attest-build-provenance` on `main` with `id-token: write` + `attestations: write`, verified on PRs via `gh attestation verify cache-manifest.json --repo LordGnomish/homelab-mcp-rattle --signer-workflow LordGnomish/homelab-mcp-rattle/.github/workflows/research-native-stdio.yml --source-ref refs/heads/main`).
+  - **Alternative offline signing (requires owner approval + 1 repo secret):** Store an Ed25519 private signing key in a `main`-only GitHub Actions Environment secret and commit the pinned public key in `security/`, using `bazel_cache_key.py verify-manifest --signature ... --public-key ...`.
 - **Independent clean release proof:**
-  - Release / tag builds and promotion gates **never** call `actions/cache/restore` and pass `--disk_cache=""` with a fresh `--output_base`, producing an independently verified binary + `SHA256SUMS` + CycloneDX SBOM + SLSA provenance attestation.
+  - Release / tag builds never restore cache and pass `--disk_cache=""` with a fresh `--output_base`.
 
 ---
 
 ## 3. Proposed Workflow Diff (Post-PR-#2 Integration)
 
-Target file: `.github/workflows/research-native-stdio.yml` (apply only after PR #2 is reviewed/merged; PR #2 is untouched):
+Target file: `.github/workflows/research-native-stdio.yml` (apply only after PR #2 and this design are approved; PR #2 is untouched):
 
 ```diff
-       - name: Verify compiler bytes against independent source bootstrap
-         ...
-           chmod 500 "$RUNNER_TEMP/bazel"
-+      - name: Compute exact Bazel cache key
-+        id: cache-key
-+        shell: bash
-+        run: |
-+          set -euo pipefail
-+          abi="glibc-$(ldd --version | head -n1 | awk '{print $NF}')"
-+          key=$(python3 -I project/security/bazel_cache_key.py compute-key \
-+            --root project \
-+            --os-id ubuntu-26.04 \
-+            --arch "$(uname -m)" \
-+            --abi "$abi" \
-+            --rattle-commit 3237c1496bb7566637d2bacf51c67d8c984d4e56 \
-+            --compiler-sha256 f33002fbf311d44a0c1d4df229dbcbed5bdb06e401a992fb12f615fdc35747e0 \
-+            --bazel-sha256 7f775b54bbec487efaf0f49ccda1d2ed02cd34f582edfdd6aeeec76e39ef585c \
-+            --lock-file MODULE.bazel \
-+            --workflow-file .github/workflows/research-native-stdio.yml \
-+            | python3 -c 'import json,sys; print(json.load(sys.stdin)["key"])')
-+          printf 'key=%s\n' "$key" >> "$GITHUB_OUTPUT"
-+      - name: Restore read-only Bazel stdlib disk cache (exact key only)
-+        if: github.ref_type != 'tag'
-+        id: cache-restore
-+        uses: actions/cache/restore@<PINNED_40_CHAR_COMMIT_SHA>
-+        with:
-+          path: ${{ runner.temp }}/rattle-disk-cache
-+          key: ${{ steps.cache-key.outputs.key }}
-+      - name: Verify restored disk cache integrity (fail-closed to cold)
-+        if: steps.cache-restore.outputs.cache-hit == 'true'
-+        shell: bash
-+        run: |
-+          set -euo pipefail
-+          if ! python3 -I project/security/bazel_cache_key.py verify-cache "$RUNNER_TEMP/rattle-disk-cache" > "$RUNNER_TEMP/rattle-evidence/cache-verify.json"; then
-+            echo "::warning::Restored Bazel disk cache failed integrity verification; wiping and running cold proof."
-+            rm -rf "$RUNNER_TEMP/rattle-disk-cache"
-+          fi
-       - name: Compile admission tests and proof-enabled native stdio
+       - name: Compute exact full-hash Bazel cache key
+         id: cache-key
          shell: bash
-         working-directory: project
          run: |
            set -euo pipefail
-           evidence="$RUNNER_TEMP/rattle-evidence"
-           export PATH="$RUNNER_TEMP:/usr/bin:/bin"
-           ulimit -c 0
--          "$RUNNER_TEMP/bazel" --batch --output_base="$RUNNER_TEMP/rattle-bazel" test --jobs=1 --test_output=errors //:admission_test //:pqc_admission_test 2>&1 | tee "$evidence/admission-build.log"
-+          cache_flags=()
-+          if [ "${GITHUB_REF_TYPE:-}" != "tag" ]; then
-+            mkdir -p "$RUNNER_TEMP/rattle-disk-cache"
-+            cache_flags+=(--disk_cache="$RUNNER_TEMP/rattle-disk-cache")
-+            if [ "${GITHUB_EVENT_NAME:-}" != "push" ] || [ "${GITHUB_REF:-}" != "refs/heads/main" ]; then
-+              cache_flags+=(--noremote_upload_local_results)
-+            fi
-+          else
-+            cache_flags+=(--disk_cache=)
-+          fi
-+          "$RUNNER_TEMP/bazel" --output_base="$RUNNER_TEMP/rattle-bazel" test --jobs=2 "${cache_flags[@]}" --test_output=errors //:admission_test //:pqc_admission_test 2>&1 | tee "$evidence/admission-build.log"
-           ...
--          "$RUNNER_TEMP/bazel" --batch --output_base="$RUNNER_TEMP/rattle-bazel" build --jobs=1 //:mcp_stdio 2>&1 | tee "$evidence/stdio-build.log"
-+          "$RUNNER_TEMP/bazel" --output_base="$RUNNER_TEMP/rattle-bazel" build --jobs=2 "${cache_flags[@]}" //:mcp_stdio 2>&1 | tee "$evidence/stdio-build.log"
-+          "$RUNNER_TEMP/bazel" --output_base="$RUNNER_TEMP/rattle-bazel" shutdown || true
-+      - name: Save Bazel disk cache (trusted main writer only)
-+        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.cache-restore.outputs.cache-hit != 'true'
-+        uses: actions/cache/save@<PINNED_40_CHAR_COMMIT_SHA>
-+        with:
-+          path: ${{ runner.temp }}/rattle-disk-cache
-+          key: ${{ steps.cache-key.outputs.key }}
+           abi="glibc-$(ldd --version | head -n1 | awk '{print $NF}')"
+           key=$(python3 -I project/security/bazel_cache_key.py compute-key \
+             --root project \
+             --os-id ubuntu-26.04 \
+             --arch "$(uname -m)" \
+             --abi "$abi" \
+             --rattle-commit 3237c1496bb7566637d2bacf51c67d8c984d4e56 \
+             --compiler-sha256 f33002fbf311d44a0c1d4df229dbcbed5bdb06e401a992fb12f615fdc35747e0 \
+             --bazel-sha256 7f775b54bbec487efaf0f49ccda1d2ed02cd34f582edfdd6aeeec76e39ef585c \
+             --lock-file MODULE.bazel \
+             --workflow-file .github/workflows/research-native-stdio.yml \
+             | python3 -c 'import json,sys; print(json.load(sys.stdin)["key"])')
+           printf 'key=%s\n' "$key" >> "$GITHUB_OUTPUT"
+       - name: Restore read-only Bazel disk cache + manifest (exact key only)
+         if: github.ref_type != 'tag'
+         id: cache-restore
+         uses: actions/cache/restore@<PINNED_40_CHAR_COMMIT_SHA>
+         with:
+           path: |
+             ${{ runner.temp }}/rattle-disk-cache
+             ${{ runner.temp }}/rattle-cache-manifest.json
+           key: ${{ steps.cache-key.outputs.key }}
+       - name: Verify trusted main attestation and AC-to-CAS manifest (fail-closed to cold)
+         if: steps.cache-restore.outputs.cache-hit == 'true'
+         shell: bash
+         run: |
+           set -euo pipefail
+           if ! gh attestation verify "$RUNNER_TEMP/rattle-cache-manifest.json" \
+                --repo "$GITHUB_REPOSITORY" \
+                --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/research-native-stdio.yml" \
+                --source-ref refs/heads/main \
+              || ! python3 -I project/security/bazel_cache_key.py verify-manifest \
+                "$RUNNER_TEMP/rattle-disk-cache" \
+                --manifest "$RUNNER_TEMP/rattle-cache-manifest.json" \
+                --expected-key "${{ steps.cache-key.outputs.key }}" > "$RUNNER_TEMP/rattle-evidence/cache-verify.json"; then
+             echo "::warning::Restored cache failed attestation or integrity verification; wiping for clean cold proof."
+             rm -rf "$RUNNER_TEMP/rattle-disk-cache" "$RUNNER_TEMP/rattle-cache-manifest.json"
+           else
+             chmod -R a-w "$RUNNER_TEMP/rattle-disk-cache"
+           fi
 ```
-
-*(Note: `<PINNED_40_CHAR_COMMIT_SHA>` must be resolved to the exact reviewed commit SHA of `actions/cache` before merging into a live workflow.)*
 
 ---
 
 ## 4. QA Matrix by Stage (No Gate Removal, No Proof Bypass)
 
-Independent jobs run **in parallel** rather than sequentially or duplicated:
-
 | Stage | Trigger | Parallel Jobs | Gates Enforced | Cache Policy |
 |---|---|---|---|---|
-| **Stage 0: Fast Source QA** | PR + `main` | `public-source-quality` | Secret/history/privacy (`gitleaks`, `check_repository.py`), SAST/lint (`semgrep`), SBOM/SCA/license (`syft` CycloneDX + `grype --fail-on high`), evidence coverage (`check_coverage.py`) | None needed (~15s) |
-| **Stage 1: Native Proof & Conformance** | PR (parallel with Stage 0) | `native-proof` + independent comparator jobs | Verified compiler bytes, full Bazel theorem/contract proof (`//:admission_test`, `//:pqc_admission_test`), `//:mcp_stdio` build, 20 process stdio tests; DAST explicitly marked `not_applicable` for stdio-only (loopback-only synthetic DAST when HTTP server exists) | **Read-only** restore from `main` + pre-use CAS verification |
-| **Stage 2: Trusted Main Integration** | Push to `main` | Stage 0 + Stage 1 | All Stage 0 & Stage 1 required gates | **Read-write** exact-key save on miss |
-| **Stage 3: Clean Release Proof** | Signed tag / release | `clean-release-proof` | Full cold proof (`--disk_cache=`), binary SHA-256, CycloneDX SBOM, SLSA v1.0 provenance attestation, detached signature | **Disabled** (independent clean proof) |
+| **Stage 0: Fast Source QA** | PR + `main` | `public-source-quality` | Secret/history/privacy (`gitleaks`, `check_repository.py`), SAST/lint (`semgrep`), SBOM/SCA/license (`syft` + `grype --fail-on high`), coverage (`check_coverage.py`) | None needed |
+| **Stage 1: Native Proof & Conformance** | PR (parallel with Stage 0) | `native-proof` + comparator jobs | Verified compiler bytes, full Bazel theorem/contract proof, `//:mcp_stdio` build, 20 stdio tests; DAST explicitly `not_applicable` for stdio-only | **Read-only** restore + trusted `main` signature + full AC/CAS verification + `chmod -R a-w` |
+| **Stage 2: Trusted Main Integration** | Push to `main` | Stage 0 + Stage 1 | All Stage 0 & Stage 1 required gates | **Read-write** exact-key save + signed/attested manifest |
+| **Stage 3: Clean Release Proof** | Signed tag / release | `clean-release-proof` | Full cold proof (`--disk_cache=`), binary SHA-256, CycloneDX SBOM, SLSA v1.0 provenance, signature | **Disabled** (independent clean proof) |
 
 ---
 
-## 5. Test Plan (Before Enabling Live Cache)
+## 5. Test Plan
 
-1. **Unit tests (included in this PR):** `python3 -m unittest discover -s security -p 'test_bazel_cache_key.py' -v` — verifies exact-key sensitivity across all 7 dimensions, fail-closed validation, cache-miss handling, and CAS/AC poison detection.
-2. **Hosted cold & archive-size measurement (on first `main` run):** Measure cold `--jobs=2` wall time, peak RSS on 16 GB `ubuntu-26.04`, and compressed `actions/cache` size vs 10 GB repo cap.
-3. **Hosted warm PR restore test:** Open a synthetic PR editing a comment in `src/admission.rt`; verify `cache-hit == true`, `verify-cache` passes, `--noremote_upload_local_results` prevents writes, `@rattle//*` hits disk cache, and all 32 + 65 + 20 tests pass.
-4. **Cache-miss test:** Bump `--schema v2` in a synthetic test; verify exact-key miss falls back cleanly to cold proof and passes.
-5. **Targeted poison test:** Corrupt a materialized CAS blob and an AC entry in a test step; verify `verify-cache` returns `poisoned`, wipes the directory, and cold proof succeeds with bit-for-bit identical `mcp_stdio` SHA-256.
-6. **Clean release proof test:** Run a tag-simulated `workflow_dispatch` with `--disk_cache=`; verify zero cache restore and identical `mcp_stdio` SHA-256.
+1. **Unit & negative tests (31/31 passing locally in `security/`):** Full-hash key determinism/sensitivity, missing/empty lockfile rejection, broken directory layout rejection (missing `ac/`, flat depth-1 files, invalid shards), invalid `ActionResult` protobuf rejection, missing/size-mismatched AC-to-CAS rejection, poisoned CAS digest rejection, unmanifested AC injection rejection, and Ed25519 signature positive/negative tests (valid sig, wrong key, tampered manifest).
+2. **Completed local empirical proofs (sanitized raw logs on PR #6):** Real Bazel 9.3.1 7.44 GB cache verified (95 AC, 12,508 refs, 9,049 CAS, 0 violations), `zstd -3` archive = 1.487 GiB (local archive 4.86s, local extract 10.97s), PR read-only zero-write proof (`chmod -R a-w`, 9,144 -> 9,144 files, `ZERO_WRITES=True`), and targeted `mcp_stdio` CAS poison test proving Bazel silently outputs poisoned bytes while `verify-manifest` blocks it.
+3. **Next step (hosted measurement, gated on review & owner approval):** Measure hosted `ubuntu-26.04` cold vs. warm wall time and `actions/cache` upload/download transfer time on identical hosted runner hardware.
