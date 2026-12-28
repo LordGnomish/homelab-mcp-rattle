@@ -4,11 +4,46 @@
   "baseline_commit": "c428d6992f787aecb506fc5b7c18150789017d07",
   "baseline_tree": "35e1da34060dbd6f4613f61d9d60d614d540e206",
   "baseline_readme_blob": "adfd389760c0607b94369ae643e2702864958df2",
-  "reviewed_manifests": {},
+  "reviewed_manifests": {
+    "BUILD.bazel": "180066609e90ab5fc00d075248da3e277c97677af3ecd308a1e3a35b51de5073",
+    "MODULE.bazel": "9ab843672d78f7dfcba71e6a5c4ff83558b4513c49fb4a368fe8196201f99b00",
+    "research/adguard-fixture/BUILD.bazel": "dab527ab53ceebcba8d18133595e8884dc98a3c95084b10734a4cd72f07b6c47",
+    "research/evcc-energy-fixture/BUILD.bazel": "38129ded9e01e0b040a00a967b8b780076e7ecfc878b12f65b4274170574c336",
+    "research/ha-state-fixture/BUILD.bazel": "0ec854a7b47c12dd6bd598280238029f714f261264d0da601823a7f87ad7edc3",
+    "research/metrics-fixture/BUILD.bazel": "a3180efa8cd3fce349d97fb46b7638ec9b79f1c07d2f2f91518d3a9d3ccda77a",
+    "research/metrics-provider-fixture/BUILD.bazel": "65c171ad65698170de3bb158599404ba65d006a0763b3f3475cc72723d9b1a35",
+    "research/modern-metric-fixture/BUILD.bazel": "21e268afcaef0fe02b16e74d936cc95f12c7d29cd51b2d82509a3ea157011c59",
+    "research/modern-metric-fixture/requirements.lock": "92fba746283f1b2e1aae989717004f5189d1f3dd9237626fe767b5ab69c67d82",
+    "research/proxmox-fixture/BUILD.bazel": "bafed41e7585114bd80fce032a700dd3b91e1f7e92b9b886411372ca5007d02f",
+    "research/stdio-fixture/BUILD.bazel": "445970478f412d9e1c775a27279447c6afdecce6ff6d1c77885c77184b770316",
+    "research/teslamate-car-status-fixture/BUILD.bazel": "bbe56fbca6e884111458ce18fbfcb5331523db24932b49d7262923e41712bb39",
+    "research/unifi-device-fixture/BUILD.bazel": "03c1005c3557fb13971b5a4341a5e9864b390f6c0e443c23f70901a0c4b54ec3"
+  },
   "native_sources_reviewed": false,
   "compiler_reference": {
     "status": "research pre-existing compiler reference only, not a reproducible clean bootstrap or hosted toolchain",
     "upstream_commit": "3237c1496bb7566637d2bacf51c67d8c984d4e56",
     "reviewed_artifact_sha256": "f33002fbf311d44a0c1d4df229dbcbed5bdb06e401a992fb12f615fdc35747e0"
+  },
+  "reviewed_native_source_sha256": {
+    "research/adguard-fixture/src/main.rs": "6c6a95f31db25e5b8341aec21c42bdf93f463c2852aa8ae5fbd0a468bbebf3a2",
+    "research/evcc-energy-fixture/src/main.rs": "e1f721f5c57a6058f8e311f3790faafb4abe424cd1e5668060cb4533debe5050",
+    "research/ha-state-fixture/src/main.rs": "af4cafaa4c8db11d2e25f269ec486bfaf256c9bc183513cf4e466a1e3335047a",
+    "research/metrics-fixture/src/main.rs": "32ca55b2ed28dd3a3da84880980e6b6c9b4823edd1745dabc99162c6b59acbcb",
+    "research/metrics-provider-fixture/src/main.rs": "0d790bf1d76381d941d4a5bcdec7a28300f612709dc4f6c42292cedf16a4a2f1",
+    "research/modern-metric-fixture/src/main.rs": "2670641736e70b2f14f7f8cb5874dc5ca097ab8a4da3ed3bc5f1d5313254e896",
+    "research/proxmox-fixture/src/main.rs": "3b52e63f8ac05971404a2b597e5ca3cab167ea8626b06b32fcc8ac0f9b7f6d13",
+    "research/stdio-fixture/src/main.rs": "05f4208d24f9af7d3aa523095cd1b898cfb47e2b107df675723858d152a7610f",
+    "research/teslamate-car-status-fixture/src/main.rs": "d21cf4ba67a144ce204bb3906ddcc366ba3e986c360be1068a10272209932c78",
+    "research/unifi-device-fixture/src/main.rs": "dfd82d78a73a3ef78a42d5e2738c8ad2f7e87ec45abd42403b2bcbf6b6206f2e",
+    "src/admission.rt": "c5b724a890b1f9e2f39b381b013c4d57980cd918995909d013438edce80565f6",
+    "src/main.rs": "23c73fee3bd3d53cb8ef3d4eb20d882100445eccf89ad40f6a48a4f3213e060d",
+    "src/pqc_admission.rt": "d5cfd437b10dcc8df6151a32b1ec6909a6b26b2af9891649c02f46efe8916c96"
+  },
+  "reviewed_executable_sha256": {
+    "research/adguard-fixture/run-existing-compiler.sh": "20de5630f36e4f1e5c1b0bb6bff378bf066bf6d4b5629253a149c416a3b53335",
+    "research/ha-state-fixture/run-existing-compiler.sh": "3694df3b0897b2dce873c122d6041fce4d5ad829410e7a0de48efad043c4c22e",
+    "research/metrics-provider-fixture/run-existing-native.sh": "332dadcb5d0f5d234d6ee72f8758daa30f394eec81fd80f323322c3bacdd457a",
+    "research/proxmox-fixture/run-existing-compiler.sh": "1aaaa92c8e3676ac46f8115c21fd2c7893e8a8ea3b653f97f45e626bcd658370"
   }
 }
