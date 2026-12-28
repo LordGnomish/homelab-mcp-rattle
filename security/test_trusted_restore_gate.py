@@ -67,9 +67,18 @@ class TrustedRestoreGateTests(unittest.TestCase):
     def setUp(self) -> None:
         if not shutil.which("unshare") or not _gh_locations():
             self.fail("unshare and a system gh are required to sandbox the fake gh")
+        # Prefer an unprivileged user+mount namespace; hosted runners may forbid unprivileged
+        # user namespaces (AppArmor), so fall back to a root mount namespace via passwordless sudo.
         probe = subprocess.run(["unshare", "--user", "--map-root-user", "--mount", "true"], capture_output=True)
-        if probe.returncode != 0:
-            self.fail("cannot create a user+mount namespace for the fake gh: " + probe.stderr.decode())
+        if probe.returncode == 0:
+            self.ns = ["unshare", "--user", "--map-root-user", "--mount"]
+            return
+        if shutil.which("sudo"):
+            probe2 = subprocess.run(["sudo", "-n", "unshare", "--mount", "true"], capture_output=True)
+            if probe2.returncode == 0:
+                self.ns = ["sudo", "-n", "unshare", "--mount"]
+                return
+        self.fail("cannot create a mount namespace for the fake gh: " + probe.stderr.decode())
 
     def _fixture(self, root: Path) -> dict[str, Path]:
         trusted = root / "trusted-main"
@@ -109,7 +118,7 @@ class TrustedRestoreGateTests(unittest.TestCase):
             args += ["--untrusted-root", str(untrusted_root)]
         quoted = " ".join(f"'{a}'" for a in args)
         return subprocess.run(
-            ["unshare", "--user", "--map-root-user", "--mount", "bash", "-c", f"{binds} exec {quoted}"],
+            [*self.ns, "bash", "-c", f"{binds} exec {quoted}"],
             capture_output=True, text=True, check=False, timeout=120,
         )
 
