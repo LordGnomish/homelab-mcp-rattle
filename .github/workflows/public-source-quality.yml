@@ -120,3 +120,23 @@ jobs:
             ${{ runner.temp }}/public-quality-evidence/SHA256SUMS
           retention-days: 7
           if-no-files-found: warn
+
+  cache-security-tests:
+    name: cache-security-tests
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Bazel cache key, manifest integrity, and trusted restore gate tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 --version
+          gh --version
+          unshare --version
+          PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s security -p 'test_bazel_cache_key.py' -v
+          PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s security -p 'test_trusted_restore_gate.py' -v
+          # Fail-closed checks must also hold with assertions disabled.
+          PYTHONDONTWRITEBYTECODE=1 python3 -O -m unittest discover -s security -p 'test_trusted_restore_gate.py'

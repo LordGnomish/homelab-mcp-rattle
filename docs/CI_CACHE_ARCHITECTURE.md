@@ -60,34 +60,63 @@ Measured in a disposable `/tmp` directory on a separate local Linux `x86_64` AVX
   - Canonical input JSON includes full 40-char `anthropics/rattle` commit, full 64-char verified `rattle` compiler SHA-256, full 64-char `bazel` binary SHA-256, full per-file and combined SHA-256 of required lock files (`MODULE.bazel`, etc. — empty or missing lock files fail closed), and full SHA-256 of the workflow file (including all pinned 40-char action SHAs).
   - **No `restore-keys:` prefix fallback.** Any input change fails closed to a clean cold proof.
 - **Trusted writer isolation & PR zero-write enforcement:**
-  - `actions/cache/save` runs **only** on `push` to `refs/heads/main`.
-  - `pull_request` runs execute **only** `actions/cache/restore`, `chmod -R a-w` on the restored cache dir, and pass `--noremote_upload_local_results` to Bazel.
-- **Fail-closed AC-to-CAS protobuf verification, trusted manifest, and `main` signature:**
-  - Because our live targeted poison test proved Bazel 9.3.1 `--disk_cache` silently materializes a corrupted CAS binary, **restoring a cache without pre-use verification is unsafe**.
-  - On `main` (writer): `bazel_cache_key.py build-manifest` validates layout, parses every REAPI v2 `ActionResult` and `Tree` protobuf, verifies all AC-to-CAS digest & size bindings, hashes every CAS blob, and writes deterministic `cache-manifest.json`.
-  - On PR (reader): before invoking Bazel, verify the trusted `main` signature on `cache-manifest.json`, then run `bazel_cache_key.py verify-manifest` (strict depth-2 layout, full `ActionResult`/`Tree` protobuf + AC-to-CAS binding, 1:1 manifest inventory match, full CAS SHA-256). On any violation, wipe the cache directory and fall back to a clean cold proof.
-- **Implementation status — what is implemented now vs. what requires owner approval/secret:**
-  - **Implemented & unit-tested now:** Full-hash key builder, strict layout checker, REAPI v2 `ActionResult`/`Tree` protobuf parser, AC-to-CAS binding verifier, manifest builder/verifier, and OpenSSL **Ed25519** detached signature verifier (`verify_ed25519_signature`, tested with ephemeral keypairs in `security/test_bazel_cache_key.py`).
-  - **Recommended live hosted signing (zero static secret, requires owner approval of workflow permissions on `main` only):** GitHub OIDC Artifact Attestation (`actions/attest-build-provenance` on `main` with `id-token: write` + `attestations: write`, verified on PRs via `gh attestation verify cache-manifest.json --repo LordGnomish/homelab-mcp-rattle --signer-workflow LordGnomish/homelab-mcp-rattle/.github/workflows/research-native-stdio.yml --source-ref refs/heads/main`).
-  - **Alternative offline signing (requires owner approval + 1 repo secret):** Store an Ed25519 private signing key in a `main`-only GitHub Actions Environment secret and commit the pinned public key in `security/`, using `bazel_cache_key.py verify-manifest --signature ... --public-key ...`.
-- **Independent clean release proof:**
-  - Release / tag builds never restore cache and pass `--disk_cache=""` with a fresh `--output_base`.
+  - `actions/cache/save` and manifest attestation run **only** on `push` to `refs/heads/main`.
+  - `pull_request` runs never save a cache and never attest.
+
+### 2.1 One trust chain: GitHub OIDC Artifact Attestation
+
+The live design uses exactly one authenticity mechanism: **GitHub OIDC Artifact Attestations**. This fits a public repository: attestations are available for public repositories on GitHub.com, and verification needs no secret and no key stored in the repository.
+
+- **Writer (`main` only):** after the proof passes, `build-manifest` writes `rattle-cache-manifest.json`; `actions/attest-build-provenance` attests that manifest file (`id-token: write`, `attestations: write`, granted only to the `main` writer job). GitHub stores the signed attestation and indexes it by the manifest's SHA-256. `actions/cache/save` then stores the disk cache **and the manifest**.
+- **What travels with the cache:** only `rattle-disk-cache/` and `rattle-cache-manifest.json`. There is **no sidecar signature file**. The earlier draft restored no `.sig` file while `verify-manifest` required one; that mixed Ed25519 flow is removed. The attestation is fetched by `gh attestation verify` from GitHub by the manifest digest, so it cannot be separated from the manifest it signs: a changed manifest has a different digest and no attestation.
+- **Reader:** `security/verify_restored_cache.py` is the only restore gate. It runs `gh attestation verify <manifest> --repo LordGnomish/homelab-mcp-rattle --signer-workflow LordGnomish/homelab-mcp-rattle/.github/workflows/research-native-stdio.yml --source-ref refs/heads/main --cert-oidc-issuer https://token.actions.githubusercontent.com --predicate-type https://slsa.dev/provenance/v1 --deny-self-hosted-runners`, then runs the sibling `bazel_cache_key.py verify-manifest` for integrity (manifest self-digest, exact key, REAPI v2 `ActionResult`/`Tree` bindings, 1:1 inventory, every CAS SHA-256). Any failure means: wipe the restored cache and run a clean cold proof.
+- **Ed25519 is removed**, not kept as an alternative. `verify-manifest` no longer accepts `--signature` / `--public-key` (argparse rejects them), and it reports `"authenticity": "not checked by verify-manifest; use the trusted restore gate"`. Integrity alone never authorizes a cache.
+
+### 2.2 Verifier and trust root come from trusted `main`, build stays on `pull_request`
+
+`pull_request_target` is **not** used. A restored cache is only useful inside the job that builds the PR code, and running PR code under `pull_request_target` is unsafe because that event runs with the base repository's token context. The design keeps the native build on the normal `pull_request` event and loads the verifier and trust root from the trusted base commit:
+
+1. The job runs on `pull_request` (or `push` to `main`). It checks out the PR merge ref into `project/` as usual; this is the code Bazel builds.
+2. A second checkout puts the PR's base commit into `trusted-main/` (`ref: ${{ github.event.pull_request.base.sha }}`, `persist-credentials: false`). On `push` to `main`, `trusted-main/` is `github.sha`.
+3. The cache key helper and the restore gate run only from `trusted-main/security/`: `python3 -I trusted-main/security/verify_restored_cache.py ... --trusted-root trusted-main --untrusted-root project`. Nothing under `project/security/` is executed for verification. The expected repository, signer workflow, source ref, and OIDC issuer are constants inside the trusted copy of the gate.
+4. The gate refuses to run if its own file is not `<trusted-root>/security/verify_restored_cache.py`, if the trusted verifier is a symlink, or if the trusted checkout overlaps the PR checkout. It calls `gh` only from `/usr/bin/gh` or `/usr/local/bin/gh`.
+5. Verification and build happen in the same job on the same runner, so the verified cache directory is handed straight to Bazel (`--disk_cache`) after `chmod -R a-w`. No cross-job transfer of the verified cache is needed.
+
+**What this protects against:** a PR that edits `security/bazel_cache_key.py`, `security/verify_restored_cache.py`, or any trust-root file in its own tree cannot make those edits take effect, because the executed copies come from the base commit on `main`. A PR also cannot get a manifest accepted without an attestation from the `main` signer workflow, and cannot reuse an attested manifest with altered cache contents.
+
+**What this does not protect against:** on `pull_request`, GitHub runs the workflow definition from the PR merge ref. A PR can edit `.github/workflows/research-native-stdio.yml` to skip the gate, point it at `project/security/`, ignore its exit status, drop `--noremote_upload_local_results`, or save a cache. A reusable workflow pinned to a `main` commit does not close this either, because the PR controls the caller and can change or remove the pin. Cache poisoning by a PR is partly contained by GitHub cache scoping (a PR run cannot write caches in the default-branch scope), but a PR can still make its own run skip verification and build with an unverified cache, and its reported result cannot be trusted.
+
+**Closing that gap** needs the workflow definition itself to be enforced from `main`, for example a repository ruleset with required workflows, which is a repository settings change and an owner decision. It is not changed here. Until then, treat PR check results from a workflow the PR could modify as untrusted, and rely on the `main` push run (whose workflow definition is `main`) for trusted results. Branch protection on `main` is likewise an owner decision.
+
+- **Independent clean release proof:** Release / tag builds never restore cache and pass `--disk_cache=""` with a fresh `--output_base`.
 
 ---
 
 ## 3. Proposed Workflow Diff (Post-PR-#2 Integration)
 
-Target file: `.github/workflows/research-native-stdio.yml` (apply only after PR #2 and this design are approved; PR #2 is untouched):
+Target file: `.github/workflows/research-native-stdio.yml` (apply only after PR #2 and this design are approved; PR #2 is untouched). The build job stays on `pull_request`; the verifier comes from a separate checkout of the base commit. The `main` writer stays on `push`.
 
 ```diff
++      # Event stays pull_request (or push to main). project/: code under test (untrusted on PRs).
++      # trusted-main/: base commit, source of the verifier and trust root.
++      - name: Checkout trusted base commit (verifier and trust root)
++        uses: actions/checkout@<PINNED_40_CHAR_COMMIT_SHA>
++        with:
++          ref: ${{ github.event.pull_request.base.sha || github.sha }}
++          path: trusted-main
++          persist-credentials: false
+       # existing checkout of the code under test stays as is (path: project)
        - name: Compute exact full-hash Bazel cache key
          id: cache-key
          shell: bash
          run: |
            set -euo pipefail
++          src=project
            abi="glibc-$(ldd --version | head -n1 | awk '{print $NF}')"
-           key=$(python3 -I project/security/bazel_cache_key.py compute-key \
-             --root project \
+-          key=$(python3 -I project/security/bazel_cache_key.py compute-key \
+-            --root project \
++          key=$(python3 -I trusted-main/security/bazel_cache_key.py compute-key \
++            --root "$src" \
              --os-id ubuntu-26.04 \
              --arch "$(uname -m)" \
              --abi "$abi" \
@@ -98,7 +127,8 @@ Target file: `.github/workflows/research-native-stdio.yml` (apply only after PR 
              --workflow-file .github/workflows/research-native-stdio.yml \
              | python3 -c 'import json,sys; print(json.load(sys.stdin)["key"])')
            printf 'key=%s\n' "$key" >> "$GITHUB_OUTPUT"
-       - name: Restore read-only Bazel disk cache + manifest (exact key only)
+-      - name: Restore read-only Bazel disk cache + manifest (exact key only)
++      - name: Restore read-only Bazel disk cache + manifest (exact key only, no signature sidecar)
          if: github.ref_type != 'tag'
          id: cache-restore
          uses: actions/cache/restore@<PINNED_40_CHAR_COMMIT_SHA>
@@ -107,27 +137,46 @@ Target file: `.github/workflows/research-native-stdio.yml` (apply only after PR 
              ${{ runner.temp }}/rattle-disk-cache
              ${{ runner.temp }}/rattle-cache-manifest.json
            key: ${{ steps.cache-key.outputs.key }}
-       - name: Verify trusted main attestation and AC-to-CAS manifest (fail-closed to cold)
+-      - name: Verify trusted main attestation and AC-to-CAS manifest (fail-closed to cold)
++      - name: Trusted restore gate (main OIDC attestation + AC-to-CAS manifest; fail-closed to cold)
          if: steps.cache-restore.outputs.cache-hit == 'true'
          shell: bash
          run: |
            set -euo pipefail
-           if ! gh attestation verify "$RUNNER_TEMP/rattle-cache-manifest.json" \
-                --repo "$GITHUB_REPOSITORY" \
-                --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/research-native-stdio.yml" \
-                --source-ref refs/heads/main \
-              || ! python3 -I project/security/bazel_cache_key.py verify-manifest \
-                "$RUNNER_TEMP/rattle-disk-cache" \
-                --manifest "$RUNNER_TEMP/rattle-cache-manifest.json" \
-                --expected-key "${{ steps.cache-key.outputs.key }}" \
-                --signature "$RUNNER_TEMP/rattle-cache-manifest.json.sig" \
-                --public-key project/security/cache-manifest-signing.pub > "$RUNNER_TEMP/rattle-evidence/cache-verify.json"; then
+-          if ! gh attestation verify "$RUNNER_TEMP/rattle-cache-manifest.json" \
+-               --repo "$GITHUB_REPOSITORY" \
+-               --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/research-native-stdio.yml" \
+-               --source-ref refs/heads/main \
+-             || ! python3 -I project/security/bazel_cache_key.py verify-manifest \
+-               "$RUNNER_TEMP/rattle-disk-cache" \
+-               --manifest "$RUNNER_TEMP/rattle-cache-manifest.json" \
+-               --expected-key "${{ steps.cache-key.outputs.key }}" \
+-               --signature "$RUNNER_TEMP/rattle-cache-manifest.json.sig" \
+-               --public-key project/security/cache-manifest-signing.pub > "$RUNNER_TEMP/rattle-evidence/cache-verify.json"; then
++          if ! GH_TOKEN="${{ github.token }}" python3 -I trusted-main/security/verify_restored_cache.py \
++               "$RUNNER_TEMP/rattle-disk-cache" \
++               --manifest "$RUNNER_TEMP/rattle-cache-manifest.json" \
++               --expected-key "${{ steps.cache-key.outputs.key }}" \
++               --trusted-root "$GITHUB_WORKSPACE/trusted-main" \
++               --untrusted-root "$GITHUB_WORKSPACE/project" > "$RUNNER_TEMP/rattle-evidence/cache-verify.json"; then
              echo "::warning::Restored cache failed attestation or integrity verification; wiping for clean cold proof."
-             rm -rf "$RUNNER_TEMP/rattle-disk-cache" "$RUNNER_TEMP/rattle-cache-manifest.json"
+-            rm -rf "$RUNNER_TEMP/rattle-disk-cache" "$RUNNER_TEMP/rattle-cache-manifest.json"
++            rm -rf "$RUNNER_TEMP/rattle-disk-cache" "$RUNNER_TEMP/rattle-cache-manifest.json"
            else
              chmod -R a-w "$RUNNER_TEMP/rattle-disk-cache"
            fi
++      # main writer only (push to refs/heads/main), after the proof passed:
++      - name: Build manifest, attest it with GitHub OIDC, save cache + manifest
++        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
++        ...
++        # python3 -I trusted-main/security/bazel_cache_key.py build-manifest "$RUNNER_TEMP/rattle-disk-cache" --cache-key ... --output "$RUNNER_TEMP/rattle-cache-manifest.json"
++        # uses: actions/attest-build-provenance@<PINNED_40_CHAR_COMMIT_SHA>
++        #   with: { subject-path: ${{ runner.temp }}/rattle-cache-manifest.json }
++        # uses: actions/cache/save@<PINNED_40_CHAR_COMMIT_SHA>
++        #   with: { key: <exact key>, path: rattle-disk-cache + rattle-cache-manifest.json }
 ```
+
+The `main` writer block is abbreviated on purpose; it is specified, not implemented, and needs owner approval of the `main`-only `id-token: write` and `attestations: write` permissions.
 
 ---
 
@@ -135,15 +184,33 @@ Target file: `.github/workflows/research-native-stdio.yml` (apply only after PR 
 
 | Stage | Trigger | Parallel Jobs | Gates Enforced | Cache Policy |
 |---|---|---|---|---|
-| **Stage 0: Fast Source QA** | PR + `main` | `public-source-quality` | Secret/history/privacy (`gitleaks`, `check_repository.py`), SAST/lint (`semgrep`), SBOM/SCA/license (`syft` + `grype --fail-on high`), coverage (`check_coverage.py`) | None needed |
-| **Stage 1: Native Proof & Conformance** | PR (parallel with Stage 0) | `native-proof` + comparator jobs | Verified compiler bytes, full Bazel theorem/contract proof, `//:mcp_stdio` build, 20 stdio tests; DAST explicitly `not_applicable` for stdio-only | **Read-only** restore + trusted `main` signature + full AC/CAS verification + `chmod -R a-w` |
-| **Stage 2: Trusted Main Integration** | Push to `main` | Stage 0 + Stage 1 | All Stage 0 & Stage 1 required gates | **Read-write** exact-key save + signed/attested manifest |
+| **Stage 0: Fast Source QA** | PR + `main` | `public-source-quality` + `cache-security-tests` | Secret/history/privacy (`gitleaks`, `check_repository.py`), SAST/lint (`semgrep`), SBOM/SCA/license (`syft` + `grype --fail-on high`), coverage (`check_coverage.py`); cache key, manifest integrity, and trusted restore gate unit/negative tests | None needed |
+| **Stage 1: Native Proof & Conformance** | PR (parallel with Stage 0) | `native-proof` + comparator jobs | Verified compiler bytes, full Bazel theorem/contract proof, `//:mcp_stdio` build, 20 stdio tests; DAST explicitly `not_applicable` for stdio-only | **Read-only** restore + trusted restore gate from `main` (OIDC attestation by `main` signer workflow + full AC/CAS verification) + `chmod -R a-w` |
+| **Stage 2: Trusted Main Integration** | Push to `main` | Stage 0 + Stage 1 | All Stage 0 & Stage 1 required gates | **Read-write** exact-key save + OIDC-attested manifest |
 | **Stage 3: Clean Release Proof** | Signed tag / release | `clean-release-proof` | Full cold proof (`--disk_cache=`), binary SHA-256, CycloneDX SBOM, SLSA v1.0 provenance, signature | **Disabled** (independent clean proof) |
 
 ---
 
 ## 5. Test Plan
 
-1. **Unit & negative tests (34/34 passing locally in `security/`):** Full-hash key determinism/sensitivity, missing/empty lockfile rejection, broken directory layout rejection (missing `ac/`, flat depth-1 files, invalid shards), invalid `ActionResult` protobuf rejection, missing/size-mismatched AC-to-CAS rejection, poisoned CAS digest rejection, unmanifested AC injection rejection, and Ed25519 signature positive/negative tests (valid sig, wrong key, tampered manifest). Fail-closed CLI negatives: `verify-manifest` requires `--signature` and `--public-key` (unsigned, partial, missing-signature-file, and tampered manifests rejected), `verify-cache --skip-cas-digests` no longer exists and CAS SHA-256 is always checked, and trailing-newline key inputs, digest filenames, and shard names are rejected (`fullmatch`, so regex `$` cannot accept a final newline).
-2. **Completed local empirical proofs (sanitized raw logs on PR #6):** Real Bazel 9.3.1 7.44 GB cache verified (95 AC, 12,508 refs, 9,049 CAS, 0 violations), `zstd -3` archive = 1.487 GiB (local archive 4.86s, local extract 10.97s), PR read-only zero-write proof (`chmod -R a-w`, 9,144 -> 9,144 files, `ZERO_WRITES=True`), and targeted `mcp_stdio` CAS poison test proving Bazel silently outputs poisoned bytes while `verify-manifest` blocks it.
-3. **Next step (hosted measurement, gated on review & owner approval):** Measure hosted `ubuntu-26.04` cold vs. warm wall time and `actions/cache` upload/download transfer time on identical hosted runner hardware.
+1. **Unit & negative tests (`security/`):** Full-hash key determinism/sensitivity, missing/empty lockfile rejection, broken directory layout rejection, invalid `ActionResult` protobuf rejection, missing/size-mismatched AC-to-CAS rejection, poisoned CAS digest rejection, unmanifested AC injection rejection, trailing-newline rejection, and `verify-manifest` rejecting the removed `--signature` / `--public-key` options. `security/test_trusted_restore_gate.py` runs the gate against a fake `gh` bind-mounted over the system `gh` inside a private user+mount namespace and covers: attested intact cache accepted; unattested (PR-rewritten) manifest rejected; attested manifest with poisoned CAS rejected; **PR-modified gate/verifier/trust root not used** (PR copies that accept everything and write a marker are never executed, the attestation call carries the trusted signer and `refs/heads/main`, the trusted gate refuses a PR checkout as `--trusted-root`, overlapping roots are refused, and a trusted verifier symlinked into the PR checkout is refused); control showing the PR-modified gate would accept the poisoned cache if a PR-controlled workflow executed it.
+2. **CI:** the `cache-security-tests` job in `.github/workflows/public-source-quality.yml` runs these tests on `ubuntu-26.04` for pull requests to `main`, including a `python3 -O` run.
+3. **Completed local empirical proofs (sanitized raw logs on PR #6):** Real Bazel 9.3.1 7.44 GB cache verified (95 AC, 12,508 refs, 9,049 CAS, 0 violations), `zstd -3` archive = 1.487 GiB (local archive 4.86s, local extract 10.97s), PR read-only zero-write proof (`chmod -R a-w`, 9,144 -> 9,144 files, `ZERO_WRITES=True`), and targeted `mcp_stdio` CAS poison test proving Bazel silently outputs poisoned bytes while `verify-manifest` blocks it.
+4. **Next step (hosted measurement, gated on review & owner approval):** see section 6.
+
+---
+
+## 6. Hosted Cold/Warm Transfer Measurement Plan (One-Off, Not Yet Run)
+
+Goal: measure, on identical GitHub-hosted `ubuntu-26.04` 4-vCPU runners, cold wall time vs. warm wall time and the real `actions/cache` upload and download time for the ~1.49 GiB compressed cache.
+
+- **Where:** a temporary workflow `.github/workflows/cache-transfer-measurement.yml` added only on this branch (`ci/bazel-cache-architecture-design`), triggered by `pull_request` (a `workflow_dispatch` workflow only runs from the default branch, so it cannot be used for a branch-only workflow). It does not touch PR #2's workflow. Remove the temporary workflow in a follow-up commit on this branch after the measurement.
+- **Inputs:** the same baseline commits as section 1 (`9fc27e8e` project + `anthropics/rattle@3237c149`), compiler and Bazel 9.3.1 verified by SHA-256, `--jobs=4`, persistent server within the step.
+- **Jobs (3 hosted jobs, sequential via `needs`):**
+  1. `cold-and-save`: fresh runner, no restore; `bazel test` + `bazel build //:mcp_stdio`; `build-manifest`; `tar` + `zstd -3`; `actions/cache/save` of the archive under a measurement-only key prefix `measure-<run_id>-`; record step seconds, archive bytes, and cache entry size.
+  2. `warm-restore`: `actions/cache/restore` of that exact key; record restore seconds; extract; run the trusted restore gate in integrity mode plus manifest attestation check if the writer attested; `bazel test` + `bazel build //:mcp_stdio`; record hits and output SHA-256 (`7ef98982...`).
+  3. `cold-control`: repeat job 1 without saving, to separate runner variance from cache effects.
+- **Expected duration:** cold proof ~9–11 min each (hosted baseline 513–653 s for the test step), warm proof ~1–2 min, save/restore of ~1.49 GiB estimated 1–4 min each but **unmeasured**. Total about **25–35 hosted runner minutes**, well inside public-repo free hosted minutes.
+- **Cache size:** ~1.49 GiB compressed (1,596,715,208 bytes measured locally), under the 10 GB per-repository cache limit.
+- **Settings changes:** none. `actions/cache` works with default `contents: read`; no attestation permission is needed for the timing measurement. No runner, firewall, or repository setting changes.
+- **Output:** step timings and byte counts posted on PR #6, with runner image version.

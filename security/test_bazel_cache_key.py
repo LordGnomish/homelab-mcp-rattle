@@ -1,4 +1,4 @@
-"""Unit & negative tests for full-hash Bazel cache key, ActionResult protobuf, and manifest/signature checks."""
+"""Unit & negative tests for full-hash Bazel cache key, ActionResult protobuf, and manifest integrity checks."""
 from __future__ import annotations
 
 import hashlib
@@ -15,7 +15,6 @@ from bazel_cache_key import (
     compute_cache_key,
     verify_cache_manifest,
     verify_disk_cache,
-    verify_ed25519_signature,
 )
 
 RATTLE_COMMIT = "3237c1496bb7566637d2bacf51c67d8c984d4e56"
@@ -199,7 +198,7 @@ class BazelCacheKeyTests(unittest.TestCase):
             self.assertEqual(r_cas["status"], "poisoned")
             self.assertTrue(any("cas digest mismatch" in v for v in r_cas["violations"]))
 
-    def test_trusted_manifest_and_ed25519_signature_verification(self) -> None:
+    def test_trusted_manifest_integrity(self) -> None:
         with tempfile.TemporaryDirectory() as td:
             root = Path(td)
             cache_dir = root / "disk-cache"
@@ -207,47 +206,22 @@ class BazelCacheKeyTests(unittest.TestCase):
             key = "rattle-bazel-v1-ubuntu-26.04-x86_64-glibc-2.40-" + ("a" * 64)
 
             manifest = build_cache_manifest(cache_dir, cache_key=key)
-            manifest_path = root / "cache-manifest.json"
-            manifest_path.write_text(json.dumps(manifest, indent=2, sort_keys=True), encoding="utf-8")
-
-            # Generate ephemeral Ed25519 keypair + wrong keypair for negative test
-            priv = root / "main.key"
-            pub = root / "main.pub"
-            wrong_pub = root / "wrong.pub"
-            wrong_priv = root / "wrong.key"
-            sig = root / "cache-manifest.json.sig"
-            subprocess.run(["openssl", "genpkey", "-algorithm", "ED25519", "-out", str(priv)], check=True, capture_output=True)
-            subprocess.run(["openssl", "pkey", "-in", str(priv), "-pubout", "-out", str(pub)], check=True, capture_output=True)
-            subprocess.run(["openssl", "genpkey", "-algorithm", "ED25519", "-out", str(wrong_priv)], check=True, capture_output=True)
-            subprocess.run(["openssl", "pkey", "-in", str(wrong_priv), "-pubout", "-out", str(wrong_pub)], check=True, capture_output=True)
-            subprocess.run(
-                ["openssl", "pkeyutl", "-sign", "-inkey", str(priv), "-rawin", "-in", str(manifest_path), "-out", str(sig)],
-                check=True,
-                capture_output=True,
-            )
-
-            # Valid signature + valid manifest
-            self.assertTrue(verify_ed25519_signature(manifest_path, sig, pub))
             self.assertEqual(verify_cache_manifest(cache_dir, manifest, expected_key=key)["status"], "ok")
 
-            # Negative: wrong public key rejected
-            self.assertFalse(verify_ed25519_signature(manifest_path, sig, wrong_pub))
+            # Negative: wrong expected key rejected
+            wrong = verify_cache_manifest(cache_dir, manifest, expected_key=key[:-1] + "b")
+            self.assertEqual(wrong["status"], "poisoned")
 
             # Negative: injected unmanifested AC entry rejected
             extra_ac_key = hashlib.sha256(b"injected").hexdigest()
             extra_ac = cache_dir / "ac" / extra_ac_key[:2] / extra_ac_key
             extra_ac.parent.mkdir(parents=True, exist_ok=True)
-            extra_ac.write_bytes(next((cache_dir / "ac").rglob("*")).read_bytes() if False else b"")
             # Copy valid AC bytes so disk_cache passes protobuf check, proving manifest catches injection!
             valid_ac = [p for p in (cache_dir / "ac").rglob("*") if p.is_file() and p != extra_ac][0]
             extra_ac.write_bytes(valid_ac.read_bytes())
             r_inj = verify_cache_manifest(cache_dir, manifest, expected_key=key)
             self.assertEqual(r_inj["status"], "poisoned")
             self.assertTrue(any("do not match trusted manifest" in v for v in r_inj["violations"]))
-
-            # Negative: tampered manifest fails signature
-            manifest_path.write_text(manifest_path.read_text(encoding="utf-8") + " ", encoding="utf-8")
-            self.assertFalse(verify_ed25519_signature(manifest_path, sig, pub))
 
     def _cli(self, *args: str) -> subprocess.CompletedProcess[str]:
         script = Path(inspect.getfile(bazel_cache_key))
@@ -258,20 +232,7 @@ class BazelCacheKeyTests(unittest.TestCase):
             check=False,
         )
 
-    def _sign(self, root: Path, manifest_path: Path) -> tuple[Path, Path]:
-        priv = root / "main.key"
-        pub = root / "main.pub"
-        sig = root / "cache-manifest.json.sig"
-        subprocess.run(["openssl", "genpkey", "-algorithm", "ED25519", "-out", str(priv)], check=True, capture_output=True)
-        subprocess.run(["openssl", "pkey", "-in", str(priv), "-pubout", "-out", str(pub)], check=True, capture_output=True)
-        subprocess.run(
-            ["openssl", "pkeyutl", "-sign", "-inkey", str(priv), "-rawin", "-in", str(manifest_path), "-out", str(sig)],
-            check=True,
-            capture_output=True,
-        )
-        return sig, pub
-
-    def test_negative_cli_verify_manifest_requires_valid_signature(self) -> None:
+    def test_cli_verify_manifest_is_integrity_only_and_has_no_signature_options(self) -> None:
         with tempfile.TemporaryDirectory() as td:
             root = Path(td)
             cache_dir = root / "disk-cache"
@@ -280,33 +241,32 @@ class BazelCacheKeyTests(unittest.TestCase):
             manifest = build_cache_manifest(cache_dir, cache_key=key)
             manifest_path = root / "cache-manifest.json"
             manifest_path.write_text(json.dumps(manifest, indent=2, sort_keys=True), encoding="utf-8")
-            sig, pub = self._sign(root, manifest_path)
             base = ["verify-manifest", str(cache_dir), "--manifest", str(manifest_path), "--expected-key", key]
 
-            # Positive: signed manifest accepted
-            ok = self._cli(*base, "--signature", str(sig), "--public-key", str(pub))
+            ok = self._cli(*base)
             self.assertEqual(ok.returncode, 0, ok.stdout + ok.stderr)
-            self.assertEqual(json.loads(ok.stdout)["status"], "ok")
+            report = json.loads(ok.stdout)
+            self.assertEqual(report["status"], "ok")
+            # Authenticity is decided only by the trusted restore gate (OIDC attestation).
+            self.assertIn("not checked by verify-manifest", report["authenticity"])
 
-            # Negative: unsigned manifest (no --signature/--public-key) rejected
-            unsigned = self._cli(*base)
-            self.assertNotEqual(unsigned.returncode, 0)
-            self.assertNotIn('"status": "ok"', unsigned.stdout)
+            # The removed Ed25519 options are rejected, so the two trust chains cannot be mixed.
+            for legacy in (["--signature", str(root / "x.sig")], ["--public-key", str(root / "x.pub")]):
+                res = self._cli(*base, *legacy)
+                self.assertEqual(res.returncode, 2, res.stdout + res.stderr)
+                self.assertIn("unrecognized arguments", res.stderr)
 
-            # Negative: only one of signature / public key rejected
-            self.assertNotEqual(self._cli(*base, "--signature", str(sig)).returncode, 0)
-            self.assertNotEqual(self._cli(*base, "--public-key", str(pub)).returncode, 0)
-
-            # Negative: missing signature file rejected
-            missing = self._cli(*base, "--signature", str(root / "absent.sig"), "--public-key", str(pub))
-            self.assertEqual(missing.returncode, 1, missing.stdout + missing.stderr)
-            self.assertEqual(json.loads(missing.stdout)["status"], "poisoned")
-
-            # Negative: tampered manifest rejected even with the original signature
-            manifest_path.write_text(manifest_path.read_text(encoding="utf-8") + " ", encoding="utf-8")
-            tampered = self._cli(*base, "--signature", str(sig), "--public-key", str(pub))
+            # Negative: tampered manifest rejected by its self-digest
+            edited = dict(manifest)
+            edited["cache_key"] = key[:-1] + "c"  # content changed, manifest_sha256 not recomputed
+            manifest_path.write_text(json.dumps(edited, indent=2, sort_keys=True), encoding="utf-8")
+            tampered = self._cli(*base)
             self.assertEqual(tampered.returncode, 1, tampered.stdout + tampered.stderr)
-            self.assertIn("invalid Ed25519 manifest signature", tampered.stdout)
+
+            # Negative: wrong expected key rejected
+            manifest_path.write_text(json.dumps(manifest, indent=2, sort_keys=True), encoding="utf-8")
+            wrong = self._cli("verify-manifest", str(cache_dir), "--manifest", str(manifest_path), "--expected-key", key[:-1] + "b")
+            self.assertEqual(wrong.returncode, 1, wrong.stdout + wrong.stderr)
 
     def test_negative_cli_cannot_skip_cas_digest_checks(self) -> None:
         with tempfile.TemporaryDirectory() as td:

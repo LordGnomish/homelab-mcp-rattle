@@ -1,4 +1,4 @@
-"""Deterministic full-hash Bazel cache key, ActionResult protobuf verifier, and manifest/signature checks."""
+"""Deterministic full-hash Bazel cache key, ActionResult protobuf verifier, and manifest integrity checks."""
 from __future__ import annotations
 
 import argparse
@@ -6,7 +6,6 @@ import hashlib
 import json
 from pathlib import Path, PurePosixPath
 import re
-import subprocess
 import sys
 
 HEX2_RE = re.compile(r"[0-9a-f]{2}")
@@ -478,30 +477,6 @@ def verify_cache_manifest(cache_dir: Path, manifest: dict[str, object], *, expec
     }
 
 
-def verify_ed25519_signature(manifest_path: Path, signature_path: Path, public_key_path: Path) -> bool:
-    """Verify a detached Ed25519 signature over manifest_path using OpenSSL (no shell=True)."""
-    for p in (manifest_path, signature_path, public_key_path):
-        require(p.exists() and not p.is_symlink() and p.is_file(), f"missing required file: {p}")
-    proc = subprocess.run(
-        [
-            "openssl",
-            "pkeyutl",
-            "-verify",
-            "-pubin",
-            "-inkey",
-            str(public_key_path),
-            "-rawin",
-            "-in",
-            str(manifest_path),
-            "-sigfile",
-            str(signature_path),
-        ],
-        capture_output=True,
-        check=False,
-    )
-    return proc.returncode == 0
-
-
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     sub = parser.add_subparsers(dest="cmd", required=True)
@@ -526,13 +501,13 @@ def main(argv: list[str] | None = None) -> int:
     p_bm.add_argument("--cache-key", required=True)
     p_bm.add_argument("--output", type=Path, required=True)
 
+    # Integrity only. Manifest authenticity is NOT decided here: the restore gate
+    # (security/verify_restored_cache.py, loaded from trusted main) checks the GitHub OIDC
+    # artifact attestation of the manifest before calling this command.
     p_vm = sub.add_parser("verify-manifest")
     p_vm.add_argument("cache_dir", type=Path)
     p_vm.add_argument("--manifest", type=Path, required=True)
     p_vm.add_argument("--expected-key", required=True)
-    # Fail closed: a manifest is only trusted with a valid detached Ed25519 signature.
-    p_vm.add_argument("--signature", type=Path, required=True)
-    p_vm.add_argument("--public-key", type=Path, required=True)
 
     args = parser.parse_args(argv)
     if args.cmd == "compute-key":
@@ -562,20 +537,12 @@ def main(argv: list[str] | None = None) -> int:
         print(json.dumps({"manifest_sha256": manifest["manifest_sha256"], "ac": len(manifest["ac_entries"]), "cas": len(manifest["cas_entries"])}))
         return 0
 
-    try:
-        signature_ok = verify_ed25519_signature(args.manifest, args.signature, args.public_key)
-    except (ValueError, OSError) as exc:
-        print(json.dumps({"status": "poisoned", "violations": [f"manifest signature verification failed: {exc}"]}))
-        return 1
-    if not signature_ok:
-        print(json.dumps({"status": "poisoned", "violations": ["invalid Ed25519 manifest signature"]}))
-        return 1
-
+    require(args.manifest.is_file() and not args.manifest.is_symlink(), f"missing manifest: {args.manifest}")
     manifest = json.loads(args.manifest.read_text(encoding="utf-8"))
     report = verify_cache_manifest(args.cache_dir, manifest, expected_key=args.expected_key)
+    report["authenticity"] = "not checked by verify-manifest; use the trusted restore gate"
     print(json.dumps(report, indent=2, sort_keys=True))
     return 0 if report["status"] == "ok" else 1
-
 
 if __name__ == "__main__":
     sys.exit(main())
