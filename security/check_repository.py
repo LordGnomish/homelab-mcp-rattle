@@ -25,7 +25,7 @@ ECOSYSTEM_MANIFESTS = {
     'cargo': {'Cargo.toml', 'Cargo.lock'},
     'go': {'go.mod', 'go.sum', 'go.work', 'go.work.sum'},
     'npm': {'package.json', 'package-lock.json', 'npm-shrinkwrap.json', 'yarn.lock', 'pnpm-lock.yaml', 'bun.lock', 'bun.lockb'},
-    'python': {'pyproject.toml', 'Pipfile', 'Pipfile.lock', 'uv.lock', 'poetry.lock', 'setup.py', 'setup.cfg', 'requirements.txt', 'requirements-dev.txt', 'constraints.txt'},
+    'python': {'pyproject.toml', 'Pipfile', 'Pipfile.lock', 'uv.lock', 'poetry.lock', 'setup.py', 'setup.cfg', 'requirements.txt', 'requirements-dev.txt', 'requirements.lock', 'constraints.txt'},
     'container': {'Dockerfile', 'Containerfile', 'docker-compose.yml', 'compose.yaml', 'compose.yml'},
     'jvm': {'pom.xml', 'build.gradle', 'build.gradle.kts', 'settings.gradle', 'settings.gradle.kts', 'gradle.lockfile', 'libs.versions.toml'},
     'dotnet': {'packages.config', 'packages.lock.json', 'Directory.Packages.props', 'NuGet.Config'},
@@ -51,7 +51,7 @@ def manifest_ecosystem(p: PurePosixPath) -> str | None:
         return 'unknown'
     return None
 
-NATIVE_SUFFIXES = frozenset({'.rs', '.blood', '.rattle'})
+NATIVE_SUFFIXES = frozenset({'.rs', '.blood', '.rattle', '.rt'})
 FORBIDDEN_SUFFIXES = frozenset({'.key', '.pem', '.p12', '.pfx', '.jks', '.keystore', '.gguf', '.safetensors', '.db', '.sqlite', '.sqlite3', '.glb', '.zip', '.gz', '.exe', '.dll', '.so', '.dylib'})
 
 
@@ -67,6 +67,7 @@ def inventory(root: Path, tracked: list[tuple[str, str]], policy: dict) -> dict:
     python_sources: list[str] = []
     unsupported_code: list[str] = []
     identified: dict[str, str] = {}
+    executable_hashes: dict[str, str] = {}
     violations: list[str] = []
     for mode, name in sorted(tracked):
         p = PurePosixPath(name)
@@ -95,20 +96,29 @@ def inventory(root: Path, tracked: list[tuple[str, str]], policy: dict) -> dict:
             violations.append(f'non-UTF8 tracked file: {name}')
             continue
         identified[name] = digest(content)
+        if mode == '100755':
+            executable_hashes[name] = identified[name]
         ecosystem = manifest_ecosystem(p)
         if ecosystem is not None:
             manifest_hashes[name] = identified[name]
             ecosystem_paths.setdefault(ecosystem, []).append(name)
         if p.suffix.lower() == '.py':
             python_sources.append(name)
-        elif p.suffix.lower() in {'.rs','.rattle','.blood','.c','.h','.cpp','.hpp','.cc','.sh','.bash','.js','.ts','.tsx','.jsx','.go','.java','.kt','.swift','.rb','.php','.cs','.ps1','.lua','.pl','.bzl'} and name not in manifest_hashes:
+        elif p.suffix.lower() in {'.rs','.rattle','.rt','.blood','.c','.h','.cpp','.hpp','.cc','.sh','.bash','.js','.ts','.tsx','.jsx','.go','.java','.kt','.swift','.rb','.php','.cs','.ps1','.lua','.pl','.bzl'} and name not in manifest_hashes:
             unsupported_code.append(name)
         if p.suffix.lower() in NATIVE_SUFFIXES and name not in manifest_hashes:
             native_sources.append(name)
     if manifest_hashes != policy['reviewed_manifests']:
         violations.append('dependency/build manifest inventory changed: review hashes and native dependency/toolchain scope before updating policy')
-    if native_sources and not policy['native_sources_reviewed']:
-        violations.append('new native source requires a separate compiler/proof/lint/native test gate review; this source inventory cannot attest native execution')
+    # Keep the old blanket flag permanently disabled; exact path+content maps
+    # are supplied only after independent scope review, not inferred from this run.
+    if policy.get('native_sources_reviewed') is not False:
+        violations.append('blanket native source admission forbidden')
+    native_hashes = {name: identified[name] for name in native_sources}
+    if native_hashes != policy.get('reviewed_native_source_sha256', {}):
+        violations.append('native source hash inventory changed: exact independent review required')
+    if executable_hashes != policy.get('reviewed_executable_sha256', {}):
+        violations.append('executable file hash inventory changed: exact independent review required')
     return {
         'schema': 2,
         'tracked_files': identified,
@@ -117,6 +127,8 @@ def inventory(root: Path, tracked: list[tuple[str, str]], policy: dict) -> dict:
         'python_sast_targets': python_sources,
         'unsupported_code_paths': unsupported_code,
         'native_sources': native_sources,
+        'native_source_sha256': native_hashes,
+        'executable_sha256': executable_hashes,
         'compiler_declared_reference_only': policy['compiler_reference'],
         'compiler_executed': False,
         'native_proof_executed': False,
