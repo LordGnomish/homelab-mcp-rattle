@@ -135,7 +135,6 @@ jobs:
           set -euo pipefail
           python3 --version
           gh --version
-          unshare --version
           PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s security -p 'test_bazel_cache_key.py' -v
           PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s security -p 'test_trusted_restore_gate.py' -v
           # Fail-closed checks must also hold with assertions disabled.

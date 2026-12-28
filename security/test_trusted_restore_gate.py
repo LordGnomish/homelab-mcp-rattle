@@ -1,15 +1,24 @@
 """Negative tests for the trusted restore gate (GitHub OIDC artifact attestation trust chain).
 
 The gate shells out to the system `gh` at a fixed location. To exercise attestation outcomes
-without network access, each gate run happens in a private user+mount namespace where a fake
-`gh` is bind-mounted over every fixed `gh` location. The fake records its argv and accepts only
-manifests whose SHA-256 is listed as attested.
+without network access, each gate runs in a child interpreter started by a test-only harness
+(written into the temporary fixture directory, never into the repository). The harness replaces
+`subprocess.run` inside that child only: a call whose program is the fixed system `gh` is
+answered by an in-process fake that records its argv and accepts only manifests whose SHA-256 is
+listed as attested; every other call (such as the integrity verifier) is passed through unchanged.
+
+This needs no root, no `sudo`, and no user or mount namespaces, so PR-controlled test code never
+runs with elevated privileges. The gate and the integrity verifier are executed unmodified; they
+contain no test bypass, environment override, or skip flag.
+
+The fake `gh` only simulates attestation outcomes for the gate's decision logic. It does not
+check any signature. Verifying a real GitHub OIDC artifact attestation with the real `gh`
+remains a separate acceptance gate (see docs/CI_CACHE_ARCHITECTURE.md).
 """
 from __future__ import annotations
 
 import hashlib
 import json
-import os
 from pathlib import Path
 import shutil
 import subprocess
@@ -26,23 +35,60 @@ GATE_FILES = ("verify_restored_cache.py", "bazel_cache_key.py")
 KEY = "rattle-bazel-v1-ubuntu-26.04-x86_64-glibc-2.40-" + ("a" * 64)
 TRUSTED_SIGNER = "LordGnomish/homelab-mcp-rattle/.github/workflows/research-native-stdio.yml"
 
-FAKE_GH = """#!/bin/bash
-# Fake gh: records argv, accepts only attested manifest digests.
-printf '%s\n' "$*" >> "{log}"
-if [ "$1" != "attestation" ] || [ "$2" != "verify" ]; then exit 3; fi
-case " $* " in
-  *" --signer-workflow {signer} "*) ;;
-  *) echo "unexpected signer" >&2; exit 1 ;;
-esac
-case " $* " in
-  *" --source-ref refs/heads/main "*) ;;
-  *) echo "unexpected source ref" >&2; exit 1 ;;
-esac
-d=$(sha256sum "$3" | cut -d' ' -f1)
-if grep -qx "$d" "{attested}"; then echo "Verification succeeded!"; exit 0; fi
-echo "no attestations found for subject" >&2
-exit 1
-"""
+GH_LOCATIONS = ("/usr/bin/gh", "/usr/local/bin/gh")
+
+# Test-only harness. argv: <gate> <gh-argv-log> <attested-digests> <gate args...>
+HARNESS = r'''
+import hashlib
+import os
+from pathlib import Path
+import runpy
+import subprocess
+import sys
+
+gate, log, attested, signer = sys.argv[1], Path(sys.argv[2]), Path(sys.argv[3]), sys.argv[4]
+gate_args = sys.argv[5:]
+gh_locations = ("/usr/bin/gh", "/usr/local/bin/gh")
+real_run = subprocess.run
+
+
+def fake_gh(argv, kwargs):
+    args = [os.fspath(a) for a in argv]
+    with log.open("a", encoding="utf-8") as fh:
+        fh.write(" ".join(args[1:]) + "\n")
+    text = bool(kwargs.get("text") or kwargs.get("universal_newlines") or kwargs.get("encoding"))
+
+    def done(code, out="", err=""):
+        if not text:
+            out, err = out.encode(), err.encode()
+        return subprocess.CompletedProcess(argv, code, out, err)
+
+    if len(args) < 4 or args[1] != "attestation" or args[2] != "verify":
+        return done(3)
+    joined = " " + " ".join(args[1:]) + " "
+    if " --signer-workflow " + signer + " " not in joined:
+        return done(1, err="unexpected signer\n")
+    if " --source-ref refs/heads/main " not in joined:
+        return done(1, err="unexpected source ref\n")
+    try:
+        digest = hashlib.sha256(Path(args[3]).read_bytes()).hexdigest()
+    except OSError:
+        return done(1, err="manifest unreadable\n")
+    if attested.is_file() and digest in attested.read_text(encoding="utf-8").split():
+        return done(0, out="Verification succeeded!\n")
+    return done(1, err="no attestations found for subject\n")
+
+
+def mocked_run(argv, *args, **kwargs):
+    if isinstance(argv, (list, tuple)) and argv and os.fspath(argv[0]) in gh_locations:
+        return fake_gh(argv, kwargs)
+    return real_run(argv, *args, **kwargs)
+
+
+subprocess.run = mocked_run
+sys.argv = [gate, *gate_args]
+runpy.run_path(gate, run_name="__main__")
+'''
 
 # A PR-modified gate/verifier that accepts everything and leaves a marker if it is ever executed.
 EVIL_GATE = """#!/usr/bin/env python3
@@ -59,27 +105,7 @@ sys.exit(0)
 """
 
 
-def _gh_locations() -> list[str]:
-    return [p for p in ("/usr/bin/gh", "/usr/local/bin/gh") if os.path.exists(p)]
-
-
 class TrustedRestoreGateTests(unittest.TestCase):
-    def setUp(self) -> None:
-        if not shutil.which("unshare") or not _gh_locations():
-            self.fail("unshare and a system gh are required to sandbox the fake gh")
-        # Prefer an unprivileged user+mount namespace; hosted runners may forbid unprivileged
-        # user namespaces (AppArmor), so fall back to a root mount namespace via passwordless sudo.
-        probe = subprocess.run(["unshare", "--user", "--map-root-user", "--mount", "true"], capture_output=True)
-        if probe.returncode == 0:
-            self.ns = ["unshare", "--user", "--map-root-user", "--mount"]
-            return
-        if shutil.which("sudo"):
-            probe2 = subprocess.run(["sudo", "-n", "unshare", "--mount", "true"], capture_output=True)
-            if probe2.returncode == 0:
-                self.ns = ["sudo", "-n", "unshare", "--mount"]
-                return
-        self.fail("cannot create a mount namespace for the fake gh: " + probe.stderr.decode())
-
     def _fixture(self, root: Path) -> dict[str, Path]:
         trusted = root / "trusted-main"
         pr = root / "pr-checkout"
@@ -102,23 +128,26 @@ class TrustedRestoreGateTests(unittest.TestCase):
         attested = root / "attested.txt"
         attested.write_text(hashlib.sha256(manifest_path.read_bytes()).hexdigest() + "\n", encoding="utf-8")
         log = root / "gh-argv.log"
-        fake = root / "fake-gh"
-        fake.write_text(FAKE_GH.format(log=log, attested=attested, signer=TRUSTED_SIGNER), encoding="utf-8")
-        fake.chmod(0o755)
-        return dict(trusted=trusted, pr=pr, marker=marker, cache=cache, manifest=manifest_path, fake=fake, log=log)
+        harness = root / "test-only-gh-mock-harness.py"
+        harness.write_text(HARNESS, encoding="utf-8")
+        return dict(trusted=trusted, pr=pr, marker=marker, cache=cache, manifest=manifest_path,
+                    harness=harness, attested=attested, log=log)
 
     def _run_gate(self, f: dict[str, Path], gate: Path, trusted_root: Path, untrusted_root: Path | None) -> subprocess.CompletedProcess[str]:
-        binds = " ".join(f'mount --bind "{f["fake"]}" "{loc}";' for loc in _gh_locations())
+        # The gate still looks for the real system gh at a fixed location (no override exists);
+        # the harness only answers that gh call inside the child interpreter.
+        if not any(Path(loc).is_file() for loc in GH_LOCATIONS):
+            self.fail("a system gh at /usr/bin/gh or /usr/local/bin/gh is required (it is never executed)")
         args = [
-            sys.executable, "-I", str(gate), str(f["cache"]),
+            str(f["cache"]),
             "--manifest", str(f["manifest"]), "--expected-key", KEY,
             "--trusted-root", str(trusted_root),
         ]
         if untrusted_root is not None:
             args += ["--untrusted-root", str(untrusted_root)]
-        quoted = " ".join(f"'{a}'" for a in args)
         return subprocess.run(
-            [*self.ns, "bash", "-c", f"{binds} exec {quoted}"],
+            [sys.executable, "-I", str(f["harness"]), str(gate), str(f["log"]), str(f["attested"]),
+             TRUSTED_SIGNER, *args],
             capture_output=True, text=True, check=False, timeout=120,
         )
 
