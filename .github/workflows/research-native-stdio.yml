@@ -55,8 +55,8 @@ jobs:
           export PATH="$RUNNER_TEMP:/usr/bin:/bin"
           ulimit -c 0
           "$RUNNER_TEMP/bazel" --batch --output_base="$RUNNER_TEMP/rattle-bazel" test --jobs=1 --test_output=errors //:admission_test //:pqc_admission_test 2>&1 | tee "$evidence/admission-build.log"
-          grep -Fx '32 passed, 0 failed' bazel-testlogs/admission_test/test.log
-          grep -Fx '65 passed, 0 failed' bazel-testlogs/pqc_admission_test/test.log
+          grep -Fx '64 passed, 0 failed' bazel-testlogs/admission_test/test.log
+          grep -Fx '76 passed, 0 failed' bazel-testlogs/pqc_admission_test/test.log
           cp bazel-testlogs/admission_test/test.log "$evidence/admission-test.log"
           cp bazel-testlogs/pqc_admission_test/test.log "$evidence/pqc-test.log"
           "$RUNNER_TEMP/bazel" --batch --output_base="$RUNNER_TEMP/rattle-bazel" build --jobs=1 //:mcp_stdio 2>&1 | tee "$evidence/stdio-build.log"

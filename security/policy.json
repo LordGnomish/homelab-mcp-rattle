@@ -36,9 +36,9 @@
     "research/stdio-fixture/src/main.rs": "05f4208d24f9af7d3aa523095cd1b898cfb47e2b107df675723858d152a7610f",
     "research/teslamate-car-status-fixture/src/main.rs": "d21cf4ba67a144ce204bb3906ddcc366ba3e986c360be1068a10272209932c78",
     "research/unifi-device-fixture/src/main.rs": "dfd82d78a73a3ef78a42d5e2738c8ad2f7e87ec45abd42403b2bcbf6b6206f2e",
-    "src/admission.rt": "c5b724a890b1f9e2f39b381b013c4d57980cd918995909d013438edce80565f6",
+    "src/admission.rt": "f22dfb2e4c9d29c453e0d394293a1bebe8992bff5565189fc786fef474c5b389",
     "src/main.rs": "23c73fee3bd3d53cb8ef3d4eb20d882100445eccf89ad40f6a48a4f3213e060d",
-    "src/pqc_admission.rt": "d5cfd437b10dcc8df6151a32b1ec6909a6b26b2af9891649c02f46efe8916c96"
+    "src/pqc_admission.rt": "60d7c5f0a2bb71e057f5264b503f563721770c62d019b7ec52f21f0dd1ddf09a"
   },
   "reviewed_executable_sha256": {
     "research/adguard-fixture/run-existing-compiler.sh": "20de5630f36e4f1e5c1b0bb6bff378bf066bf6d4b5629253a149c416a3b53335",
