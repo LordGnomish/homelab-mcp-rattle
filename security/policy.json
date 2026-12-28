@@ -1,0 +1,14 @@
+{
+  "schema": 1,
+  "baseline_repository": "LordGnomish/homelab-mcp-rattle",
+  "baseline_commit": "c428d6992f787aecb506fc5b7c18150789017d07",
+  "baseline_tree": "35e1da34060dbd6f4613f61d9d60d614d540e206",
+  "baseline_readme_blob": "adfd389760c0607b94369ae643e2702864958df2",
+  "reviewed_manifests": {},
+  "native_sources_reviewed": false,
+  "compiler_reference": {
+    "status": "research pre-existing compiler reference only, not a reproducible clean bootstrap or hosted toolchain",
+    "upstream_commit": "3237c1496bb7566637d2bacf51c67d8c984d4e56",
+    "reviewed_artifact_sha256": "f33002fbf311d44a0c1d4df229dbcbed5bdb06e401a992fb12f615fdc35747e0"
+  }
+}
