@@ -1,0 +1,57 @@
+{
+  "siteTitle": "Example Home",
+  "version": "0.200.0",
+  "currency": "EUR",
+  "pvPower": 4200,
+  "gridPower": -1500,
+  "homePower": 800,
+  "greenShareHome": 100,
+  "greenShareLoadpoints": 85,
+  "battery": {
+    "soc": 78,
+    "power": -1900,
+    "capacity": 10.2
+  },
+  "batteryMode": "normal",
+  "prioritySoc": 60,
+  "bufferSoc": 80,
+  "bufferStartSoc": 90,
+  "batteryDischargeControl": true,
+  "batteryGridChargeActive": false,
+  "batteryGridChargeLimit": 0.15,
+  "residualPower": 100,
+  "smartCostType": "price",
+  "smartCostAvailable": true,
+  "tariffGrid": 0.28,
+  "tariffFeedIn": 0.08,
+  "tariffCo2": 180,
+  "vehicles": {
+    "vehicle_1": {
+      "title": "Compact EV",
+      "capacity": 60
+    }
+  },
+  "loadpoints": [
+    {
+      "title": "Garage Wallbox",
+      "mode": "pv",
+      "chargePower": 3600,
+      "connected": true,
+      "charging": true,
+      "enabled": true,
+      "vehicleName": "vehicle_1",
+      "vehicleSoc": 64,
+      "vehicleRange": 250,
+      "limitSoc": 80,
+      "effectiveLimitSoc": 80,
+      "limitEnergy": 0,
+      "chargedEnergy": 12400,
+      "minCurrent": 6,
+      "maxCurrent": 16,
+      "phasesConfigured": 3,
+      "phasesActive": 3,
+      "planActive": false,
+      "smartCostActive": false
+    }
+  ]
+}

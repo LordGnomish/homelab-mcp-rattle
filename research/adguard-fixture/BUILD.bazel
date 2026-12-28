@@ -1,0 +1,10 @@
+load("@rattle//bazel:rules.bzl", "rattle_binary")
+
+# Only synthetic fixture projection; proof disabled.
+rattle_binary(
+    name = "adguard_fixture",
+    root = "src/main.rs",
+    srcs = ["src/main.rs"],
+    deps = ["@rattle//library/std"],
+    proved = False,
+)

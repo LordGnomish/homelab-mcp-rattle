@@ -1,0 +1,9 @@
+load("@rattle//bazel:rules.bzl", "rattle_binary")
+# Synthetic fixture only, existing Rust-dialect stdio boundary unproved.
+rattle_binary(
+    name = "unifi_device_fixture",
+    root = "src/main.rs",
+    srcs = ["src/main.rs"],
+    deps = ["@rattle//library/std"],
+    proved = False,
+)

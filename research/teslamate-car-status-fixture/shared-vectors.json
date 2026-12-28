@@ -1,0 +1,906 @@
+[
+  {
+    "name": "exact_public_seed",
+    "request": {
+      "tool": "get_car_status",
+      "arguments": {
+        "car_id": 1
+      },
+      "fixture": {
+        "query": "get_car_status_v1",
+        "bind_car_id": 1,
+        "row": {
+          "id": 1,
+          "name": "Example",
+          "model": "3",
+          "current_state": "asleep",
+          "battery_level": 49,
+          "usable_battery_level": 48,
+          "rated_range_km": 300.0,
+          "est_range_km": 290.0,
+          "odometer_km": 12345.6,
+          "outside_temp_c": 12.5,
+          "inside_temp_c": 21.0,
+          "latitude": 1.5,
+          "longitude": 2.5,
+          "recorded_at_utc": "2026-01-31T11:59:59Z"
+        }
+      }
+    },
+    "expected": {
+      "result": {
+        "car_id": 1,
+        "name": "Example",
+        "model": "3",
+        "state": "asleep",
+        "battery_level_pct": 49,
+        "usable_battery_level_pct": 48,
+        "rated_range_km": 300.0,
+        "est_range_km": 290.0,
+        "odometer_km": 12345.6,
+        "outside_temp_c": 12.5,
+        "inside_temp_c": 21.0,
+        "latitude": 1.5,
+        "longitude": 2.5,
+        "recorded_at_utc": "2026-01-31T11:59:59Z"
+      },
+      "synthetic": true,
+      "trusted": false,
+      "read_only": true,
+      "write_calls": 0
+    }
+  },
+  {
+    "name": "public_car_without_positions_or_states",
+    "request": {
+      "tool": "get_car_status",
+      "arguments": {
+        "car_id": 2
+      },
+      "fixture": {
+        "query": "get_car_status_v1",
+        "bind_car_id": 2,
+        "row": {
+          "id": 2
+        }
+      }
+    },
+    "expected": {
+      "result": {
+        "car_id": 2,
+        "name": null,
+        "model": null,
+        "state": null,
+        "battery_level_pct": null,
+        "usable_battery_level_pct": null,
+        "rated_range_km": null,
+        "est_range_km": null,
+        "odometer_km": null,
+        "outside_temp_c": null,
+        "inside_temp_c": null,
+        "latitude": null,
+        "longitude": null,
+        "recorded_at_utc": null
+      },
+      "synthetic": true,
+      "trusted": false,
+      "read_only": true,
+      "write_calls": 0
+    }
+  },
+  {
+    "name": "not_found",
+    "request": {
+      "tool": "get_car_status",
+      "arguments": {
+        "car_id": 999
+      },
+      "fixture": {
+        "query": "get_car_status_v1",
+        "bind_car_id": 999,
+        "row": null
+      }
+    },
+    "expected": {
+      "error": "not_found"
+    }
+  },
+  {
+    "name": "zero_values",
+    "request": {
+      "tool": "get_car_status",
+      "arguments": {
+        "car_id": 1
+      },
+      "fixture": {
+        "query": "get_car_status_v1",
+        "bind_car_id": 1,
+        "row": {
+          "id": 1,
+          "name": "Fixture zero",
+          "model": "3",
+          "current_state": "online",
+          "battery_level": 0,
+          "usable_battery_level": 0,
+          "rated_range_km": 0,
+          "est_range_km": 0,
+          "odometer_km": 0,
+          "outside_temp_c": 0,
+          "inside_temp_c": 0,
+          "latitude": 0,
+          "longitude": 0,
+          "recorded_at_utc": "2026-01-01T15:00:00Z"
+        }
+      }
+    },
+    "expected": {
+      "result": {
+        "car_id": 1,
+        "name": "Fixture zero",
+        "model": "3",
+        "state": "online",
+        "battery_level_pct": 0,
+        "usable_battery_level_pct": 0,
+        "rated_range_km": 0,
+        "est_range_km": 0,
+        "odometer_km": 0,
+        "outside_temp_c": 0,
+        "inside_temp_c": 0,
+        "latitude": 0,
+        "longitude": 0,
+        "recorded_at_utc": "2026-01-01T15:00:00Z"
+      },
+      "synthetic": true,
+      "trusted": false,
+      "read_only": true,
+      "write_calls": 0
+    }
+  },
+  {
+    "name": "old_public_position_unchanged_no_freshness_inference",
+    "request": {
+      "tool": "get_car_status",
+      "arguments": {
+        "car_id": 1
+      },
+      "fixture": {
+        "query": "get_car_status_v1",
+        "bind_car_id": 1,
+        "row": {
+          "id": 1,
+          "name": "Example",
+          "model": "3",
+          "current_state": "asleep",
+          "battery_level": 1,
+          "usable_battery_level": 0,
+          "rated_range_km": 300,
+          "est_range_km": 290,
+          "odometer_km": 11100,
+          "outside_temp_c": 12.5,
+          "inside_temp_c": 21.0,
+          "latitude": 1,
+          "longitude": 2,
+          "recorded_at_utc": "2026-01-01T15:00:00Z"
+        }
+      }
+    },
+    "expected": {
+      "result": {
+        "car_id": 1,
+        "name": "Example",
+        "model": "3",
+        "state": "asleep",
+        "battery_level_pct": 1,
+        "usable_battery_level_pct": 0,
+        "rated_range_km": 300.0,
+        "est_range_km": 290.0,
+        "odometer_km": 11100,
+        "outside_temp_c": 12.5,
+        "inside_temp_c": 21.0,
+        "latitude": 1,
+        "longitude": 2,
+        "recorded_at_utc": "2026-01-01T15:00:00Z"
+      },
+      "synthetic": true,
+      "trusted": false,
+      "read_only": true,
+      "write_calls": 0
+    }
+  },
+  {
+    "name": "signed_temperature_and_coordinates",
+    "request": {
+      "tool": "get_car_status",
+      "arguments": {
+        "car_id": 4
+      },
+      "fixture": {
+        "query": "get_car_status_v1",
+        "bind_car_id": 4,
+        "row": {
+          "id": 4,
+          "outside_temp_c": -15.5,
+          "latitude": -1.25,
+          "longitude": -2.5,
+          "current_state": "offline"
+        }
+      }
+    },
+    "expected": {
+      "result": {
+        "car_id": 4,
+        "name": null,
+        "model": null,
+        "state": "offline",
+        "battery_level_pct": null,
+        "usable_battery_level_pct": null,
+        "rated_range_km": null,
+        "est_range_km": null,
+        "odometer_km": null,
+        "outside_temp_c": -15.5,
+        "inside_temp_c": null,
+        "latitude": -1.25,
+        "longitude": -2.5,
+        "recorded_at_utc": null
+      },
+      "synthetic": true,
+      "trusted": false,
+      "read_only": true,
+      "write_calls": 0
+    }
+  },
+  {
+    "name": "null_and_missing_same_nullable_columns",
+    "request": {
+      "tool": "get_car_status",
+      "arguments": {
+        "car_id": 1
+      },
+      "fixture": {
+        "query": "get_car_status_v1",
+        "bind_car_id": 1,
+        "row": {
+          "id": 1,
+          "name": null,
+          "battery_level": null,
+          "usable_battery_level": 0,
+          "recorded_at_utc": null
+        }
+      }
+    },
+    "expected": {
+      "result": {
+        "car_id": 1,
+        "name": null,
+        "model": null,
+        "state": null,
+        "battery_level_pct": null,
+        "usable_battery_level_pct": 0,
+        "rated_range_km": null,
+        "est_range_km": null,
+        "odometer_km": null,
+        "outside_temp_c": null,
+        "inside_temp_c": null,
+        "latitude": null,
+        "longitude": null,
+        "recorded_at_utc": null
+      },
+      "synthetic": true,
+      "trusted": false,
+      "read_only": true,
+      "write_calls": 0
+    }
+  },
+  {
+    "name": "typed_decoder_fallback_wrong_columns",
+    "request": {
+      "tool": "get_car_status",
+      "arguments": {
+        "car_id": 1
+      },
+      "fixture": {
+        "query": "get_car_status_v1",
+        "bind_car_id": 1,
+        "row": {
+          "id": 1,
+          "name": 5,
+          "model": false,
+          "current_state": {},
+          "battery_level": true,
+          "usable_battery_level": 32768,
+          "rated_range_km": "0",
+          "est_range_km": false,
+          "odometer_km": {},
+          "outside_temp_c": null,
+          "inside_temp_c": [],
+          "latitude": true,
+          "longitude": 0.0,
+          "recorded_at_utc": 9
+        }
+      }
+    },
+    "expected": {
+      "result": {
+        "car_id": 1,
+        "name": null,
+        "model": null,
+        "state": null,
+        "battery_level_pct": null,
+        "usable_battery_level_pct": null,
+        "rated_range_km": null,
+        "est_range_km": null,
+        "odometer_km": null,
+        "outside_temp_c": null,
+        "inside_temp_c": null,
+        "latitude": null,
+        "longitude": 0,
+        "recorded_at_utc": null
+      },
+      "synthetic": true,
+      "trusted": false,
+      "read_only": true,
+      "write_calls": 0
+    }
+  },
+  {
+    "name": "legacy_unvalidated_smallint_range_retained_not_trusted",
+    "request": {
+      "tool": "get_car_status",
+      "arguments": {
+        "car_id": 1
+      },
+      "fixture": {
+        "query": "get_car_status_v1",
+        "bind_car_id": 1,
+        "row": {
+          "id": 1,
+          "battery_level": 101,
+          "usable_battery_level": -1
+        }
+      }
+    },
+    "expected": {
+      "result": {
+        "car_id": 1,
+        "name": null,
+        "model": null,
+        "state": null,
+        "battery_level_pct": 101,
+        "usable_battery_level_pct": -1,
+        "rated_range_km": null,
+        "est_range_km": null,
+        "odometer_km": null,
+        "outside_temp_c": null,
+        "inside_temp_c": null,
+        "latitude": null,
+        "longitude": null,
+        "recorded_at_utc": null
+      },
+      "synthetic": true,
+      "trusted": false,
+      "read_only": true,
+      "write_calls": 0
+    }
+  },
+  {
+    "name": "legacy_id_fallback_when_absent_or_null",
+    "request": {
+      "tool": "get_car_status",
+      "arguments": {
+        "car_id": 1
+      },
+      "fixture": {
+        "query": "get_car_status_v1",
+        "bind_car_id": 1,
+        "row": {
+          "id": null,
+          "battery_level": 1
+        }
+      }
+    },
+    "expected": {
+      "result": {
+        "car_id": 1,
+        "name": null,
+        "model": null,
+        "state": null,
+        "battery_level_pct": 1,
+        "usable_battery_level_pct": null,
+        "rated_range_km": null,
+        "est_range_km": null,
+        "odometer_km": null,
+        "outside_temp_c": null,
+        "inside_temp_c": null,
+        "latitude": null,
+        "longitude": null,
+        "recorded_at_utc": null
+      },
+      "synthetic": true,
+      "trusted": false,
+      "read_only": true,
+      "write_calls": 0
+    }
+  },
+  {
+    "name": "legacy_id_fallback_when_decode_fails",
+    "request": {
+      "tool": "get_car_status",
+      "arguments": {
+        "car_id": 1
+      },
+      "fixture": {
+        "query": "get_car_status_v1",
+        "bind_car_id": 1,
+        "row": {
+          "id": "1",
+          "battery_level": 1
+        }
+      }
+    },
+    "expected": {
+      "result": {
+        "car_id": 1,
+        "name": null,
+        "model": null,
+        "state": null,
+        "battery_level_pct": 1,
+        "usable_battery_level_pct": null,
+        "rated_range_km": null,
+        "est_range_km": null,
+        "odometer_km": null,
+        "outside_temp_c": null,
+        "inside_temp_c": null,
+        "latitude": null,
+        "longitude": null,
+        "recorded_at_utc": null
+      },
+      "synthetic": true,
+      "trusted": false,
+      "read_only": true,
+      "write_calls": 0
+    }
+  },
+  {
+    "name": "fixture_mismatch_id_denied",
+    "request": {
+      "tool": "get_car_status",
+      "arguments": {
+        "car_id": 1
+      },
+      "fixture": {
+        "query": "get_car_status_v1",
+        "bind_car_id": 1,
+        "row": {
+          "id": 2,
+          "battery_level": 40
+        }
+      }
+    },
+    "expected": {
+      "error": "fixture_scope"
+    }
+  },
+  {
+    "name": "extra_row_fields_not_disclosed",
+    "request": {
+      "tool": "get_car_status",
+      "arguments": {
+        "car_id": 1
+      },
+      "fixture": {
+        "query": "get_car_status_v1",
+        "bind_car_id": 1,
+        "row": {
+          "id": 1,
+          "name": "Example",
+          "model": "3",
+          "current_state": "asleep",
+          "battery_level": 49,
+          "usable_battery_level": 48,
+          "rated_range_km": 300.0,
+          "est_range_km": 290.0,
+          "odometer_km": 12345.6,
+          "outside_temp_c": 12.5,
+          "inside_temp_c": 21.0,
+          "latitude": 1.5,
+          "longitude": 2.5,
+          "recorded_at_utc": "2026-01-31T11:59:59Z",
+          "token": "fictional-ignored",
+          "secret": "fictional-ignored",
+          "charge_state": "fictional-ignored"
+        }
+      }
+    },
+    "expected": {
+      "result": {
+        "car_id": 1,
+        "name": "Example",
+        "model": "3",
+        "state": "asleep",
+        "battery_level_pct": 49,
+        "usable_battery_level_pct": 48,
+        "rated_range_km": 300.0,
+        "est_range_km": 290.0,
+        "odometer_km": 12345.6,
+        "outside_temp_c": 12.5,
+        "inside_temp_c": 21.0,
+        "latitude": 1.5,
+        "longitude": 2.5,
+        "recorded_at_utc": "2026-01-31T11:59:59Z"
+      },
+      "synthetic": true,
+      "trusted": false,
+      "read_only": true,
+      "write_calls": 0
+    }
+  },
+  {
+    "name": "unsafe_fixture_string_fenced_no_url_echo",
+    "request": {
+      "tool": "get_car_status",
+      "arguments": {
+        "car_id": 1
+      },
+      "fixture": {
+        "query": "get_car_status_v1",
+        "bind_car_id": 1,
+        "row": {
+          "id": 1,
+          "name": "https://example.invalid/?password=fixture"
+        }
+      }
+    },
+    "expected": {
+      "error": "fixture_scope"
+    }
+  },
+  {
+    "name": "malformed_row",
+    "request": {
+      "tool": "get_car_status",
+      "arguments": {
+        "car_id": 1
+      },
+      "fixture": {
+        "query": "get_car_status_v1",
+        "bind_car_id": 1,
+        "row": []
+      }
+    },
+    "expected": {
+      "error": "upstream"
+    }
+  },
+  {
+    "name": "zero_id",
+    "request": {
+      "tool": "get_car_status",
+      "arguments": {
+        "car_id": 0
+      },
+      "fixture": {
+        "query": "get_car_status_v1",
+        "bind_car_id": 0,
+        "row": null
+      }
+    },
+    "expected": {
+      "error": "validation"
+    }
+  },
+  {
+    "name": "negative_id",
+    "request": {
+      "tool": "get_car_status",
+      "arguments": {
+        "car_id": -1
+      },
+      "fixture": {
+        "query": "get_car_status_v1",
+        "bind_car_id": -1,
+        "row": null
+      }
+    },
+    "expected": {
+      "error": "validation"
+    }
+  },
+  {
+    "name": "i32_overflow",
+    "request": {
+      "tool": "get_car_status",
+      "arguments": {
+        "car_id": 2147483648
+      },
+      "fixture": {
+        "query": "get_car_status_v1",
+        "bind_car_id": 2147483648,
+        "row": null
+      }
+    },
+    "expected": {
+      "error": "validation"
+    }
+  },
+  {
+    "name": "bool_id",
+    "request": {
+      "tool": "get_car_status",
+      "arguments": {
+        "car_id": true
+      },
+      "fixture": {
+        "query": "get_car_status_v1",
+        "bind_car_id": true,
+        "row": null
+      }
+    },
+    "expected": {
+      "error": "validation"
+    }
+  },
+  {
+    "name": "float_id",
+    "request": {
+      "tool": "get_car_status",
+      "arguments": {
+        "car_id": 1.0
+      },
+      "fixture": {
+        "query": "get_car_status_v1",
+        "bind_car_id": 1.0,
+        "row": null
+      }
+    },
+    "expected": {
+      "error": "validation"
+    }
+  },
+  {
+    "name": "null_id",
+    "request": {
+      "tool": "get_car_status",
+      "arguments": {
+        "car_id": null
+      },
+      "fixture": {
+        "query": "get_car_status_v1",
+        "bind_car_id": null,
+        "row": null
+      }
+    },
+    "expected": {
+      "error": "validation"
+    }
+  },
+  {
+    "name": "string_id",
+    "request": {
+      "tool": "get_car_status",
+      "arguments": {
+        "car_id": "1"
+      },
+      "fixture": {
+        "query": "get_car_status_v1",
+        "bind_car_id": "1",
+        "row": null
+      }
+    },
+    "expected": {
+      "error": "validation"
+    }
+  },
+  {
+    "name": "i32_max_id",
+    "request": {
+      "tool": "get_car_status",
+      "arguments": {
+        "car_id": 2147483647
+      },
+      "fixture": {
+        "query": "get_car_status_v1",
+        "bind_car_id": 2147483647,
+        "row": {
+          "id": 2147483647
+        }
+      }
+    },
+    "expected": {
+      "result": {
+        "car_id": 2147483647,
+        "name": null,
+        "model": null,
+        "state": null,
+        "battery_level_pct": null,
+        "usable_battery_level_pct": null,
+        "rated_range_km": null,
+        "est_range_km": null,
+        "odometer_km": null,
+        "outside_temp_c": null,
+        "inside_temp_c": null,
+        "latitude": null,
+        "longitude": null,
+        "recorded_at_utc": null
+      },
+      "synthetic": true,
+      "trusted": false,
+      "read_only": true,
+      "write_calls": 0
+    }
+  },
+  {
+    "name": "missing_id",
+    "request": {
+      "tool": "get_car_status",
+      "arguments": {},
+      "fixture": {
+        "query": "get_car_status_v1",
+        "bind_car_id": 1,
+        "row": {
+          "id": 1,
+          "name": "Example",
+          "model": "3",
+          "current_state": "asleep",
+          "battery_level": 49,
+          "usable_battery_level": 48,
+          "rated_range_km": 300.0,
+          "est_range_km": 290.0,
+          "odometer_km": 12345.6,
+          "outside_temp_c": 12.5,
+          "inside_temp_c": 21.0,
+          "latitude": 1.5,
+          "longitude": 2.5,
+          "recorded_at_utc": "2026-01-31T11:59:59Z"
+        }
+      }
+    },
+    "expected": {
+      "error": "validation"
+    }
+  },
+  {
+    "name": "unknown_arg",
+    "request": {
+      "tool": "get_car_status",
+      "arguments": {
+        "car_id": 1,
+        "include_secret": true
+      },
+      "fixture": {
+        "query": "get_car_status_v1",
+        "bind_car_id": 1,
+        "row": {
+          "id": 1,
+          "name": "Example",
+          "model": "3",
+          "current_state": "asleep",
+          "battery_level": 49,
+          "usable_battery_level": 48,
+          "rated_range_km": 300.0,
+          "est_range_km": 290.0,
+          "odometer_km": 12345.6,
+          "outside_temp_c": 12.5,
+          "inside_temp_c": 21.0,
+          "latitude": 1.5,
+          "longitude": 2.5,
+          "recorded_at_utc": "2026-01-31T11:59:59Z"
+        }
+      }
+    },
+    "expected": {
+      "error": "validation"
+    }
+  },
+  {
+    "name": "unknown_write",
+    "request": {
+      "tool": "wake_car",
+      "arguments": {
+        "car_id": 1
+      },
+      "fixture": {
+        "query": "get_car_status_v1",
+        "bind_car_id": 1,
+        "row": {
+          "id": 1,
+          "name": "Example",
+          "model": "3",
+          "current_state": "asleep",
+          "battery_level": 49,
+          "usable_battery_level": 48,
+          "rated_range_km": 300.0,
+          "est_range_km": 290.0,
+          "odometer_km": 12345.6,
+          "outside_temp_c": 12.5,
+          "inside_temp_c": 21.0,
+          "latitude": 1.5,
+          "longitude": 2.5,
+          "recorded_at_utc": "2026-01-31T11:59:59Z"
+        }
+      }
+    },
+    "expected": {
+      "error": "validation"
+    }
+  },
+  {
+    "name": "wrong_query",
+    "request": {
+      "tool": "get_car_status",
+      "arguments": {
+        "car_id": 1
+      },
+      "fixture": {
+        "query": "SELECT *",
+        "bind_car_id": 1,
+        "row": {
+          "id": 1,
+          "name": "Example",
+          "model": "3",
+          "current_state": "asleep",
+          "battery_level": 49,
+          "usable_battery_level": 48,
+          "rated_range_km": 300.0,
+          "est_range_km": 290.0,
+          "odometer_km": 12345.6,
+          "outside_temp_c": 12.5,
+          "inside_temp_c": 21.0,
+          "latitude": 1.5,
+          "longitude": 2.5,
+          "recorded_at_utc": "2026-01-31T11:59:59Z"
+        }
+      }
+    },
+    "expected": {
+      "error": "validation"
+    }
+  },
+  {
+    "name": "wrong_bind",
+    "request": {
+      "tool": "get_car_status",
+      "arguments": {
+        "car_id": 1
+      },
+      "fixture": {
+        "query": "get_car_status_v1",
+        "bind_car_id": 2,
+        "row": {
+          "id": 1,
+          "name": "Example",
+          "model": "3",
+          "current_state": "asleep",
+          "battery_level": 49,
+          "usable_battery_level": 48,
+          "rated_range_km": 300.0,
+          "est_range_km": 290.0,
+          "odometer_km": 12345.6,
+          "outside_temp_c": 12.5,
+          "inside_temp_c": 21.0,
+          "latitude": 1.5,
+          "longitude": 2.5,
+          "recorded_at_utc": "2026-01-31T11:59:59Z"
+        }
+      }
+    },
+    "expected": {
+      "error": "validation"
+    }
+  },
+  {
+    "name": "missing_receipt_row",
+    "request": {
+      "tool": "get_car_status",
+      "arguments": {
+        "car_id": 1
+      },
+      "fixture": {
+        "query": "get_car_status_v1",
+        "bind_car_id": 1
+      }
+    },
+    "expected": {
+      "error": "validation"
+    }
+  }
+]

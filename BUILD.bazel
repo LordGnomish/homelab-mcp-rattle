@@ -1,0 +1,8 @@
+load("@rattle//bazel:rules.bzl", "rattle_library", "rattle_test", "rattle_binary")
+rattle_library(name = "admission", root = "src/admission.rt", srcs = ["src/admission.rt"], deps = ["@rattle//library/std"])
+rattle_test(name = "admission_test", size = "small", crate = ":admission")
+rattle_library(name = "pqc_admission", root = "src/pqc_admission.rt", srcs = ["src/pqc_admission.rt"], deps = [":admission", "@rattle//library/std"])
+rattle_test(name = "pqc_admission_test", size = "small", crate = ":pqc_admission")
+
+# Local-only synthetic stdio candidate; default proof mode.
+rattle_binary(name = "mcp_stdio", root = "src/main.rs", srcs = ["src/main.rs"], deps = [":admission", "@rattle//library/std"])

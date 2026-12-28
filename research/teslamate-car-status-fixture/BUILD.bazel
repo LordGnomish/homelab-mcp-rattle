@@ -1,0 +1,10 @@
+load("@rattle//bazel:rules.bzl", "rattle_binary")
+
+# Pure synthetic typed row fixture; existing Rust-dialect stdio boundary is unproved.
+rattle_binary(
+    name = "teslamate_car_status_fixture",
+    root = "src/main.rs",
+    srcs = ["src/main.rs"],
+    deps = ["@rattle//library/std"],
+    proved = False,
+)

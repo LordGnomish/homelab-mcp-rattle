@@ -1,0 +1,1573 @@
+[
+  {
+    "name": "exact_public_seed",
+    "request": {
+      "tool": "get_energy_summary",
+      "arguments": {},
+      "fixture": {
+        "method": "GET",
+        "path": "/api/state",
+        "status": 200,
+        "response_body": {
+          "siteTitle": "Example Home",
+          "version": "0.200.0",
+          "currency": "EUR",
+          "pvPower": 4200,
+          "gridPower": -1500,
+          "homePower": 800,
+          "greenShareHome": 100,
+          "greenShareLoadpoints": 85,
+          "battery": {
+            "soc": 78,
+            "power": -1900,
+            "capacity": 10.2
+          },
+          "batteryMode": "normal",
+          "prioritySoc": 60,
+          "bufferSoc": 80,
+          "bufferStartSoc": 90,
+          "batteryDischargeControl": true,
+          "batteryGridChargeActive": false,
+          "batteryGridChargeLimit": 0.15,
+          "residualPower": 100,
+          "smartCostType": "price",
+          "smartCostAvailable": true,
+          "tariffGrid": 0.28,
+          "tariffFeedIn": 0.08,
+          "tariffCo2": 180,
+          "vehicles": {
+            "vehicle_1": {
+              "title": "Compact EV",
+              "capacity": 60
+            }
+          },
+          "loadpoints": [
+            {
+              "title": "Garage Wallbox",
+              "mode": "pv",
+              "chargePower": 3600,
+              "connected": true,
+              "charging": true,
+              "enabled": true,
+              "vehicleName": "vehicle_1",
+              "vehicleSoc": 64,
+              "vehicleRange": 250,
+              "limitSoc": 80,
+              "effectiveLimitSoc": 80,
+              "limitEnergy": 0,
+              "chargedEnergy": 12400,
+              "minCurrent": 6,
+              "maxCurrent": 16,
+              "phasesConfigured": 3,
+              "phasesActive": 3,
+              "planActive": false,
+              "smartCostActive": false
+            }
+          ]
+        }
+      }
+    },
+    "expected": {
+      "legacy": {
+        "site_title": "Example Home",
+        "evcc_version": "0.200.0",
+        "currency": "EUR",
+        "pv_power_w": 4200,
+        "grid_power_w": -1500,
+        "home_power_w": 800,
+        "autarky_home_ratio": null,
+        "autarky_loadpoints_ratio": null,
+        "green_share_home_pct": 100,
+        "green_share_loadpoints_pct": 85,
+        "battery": {
+          "configured": true,
+          "soc_pct": 78,
+          "power_w": -1900,
+          "capacity_kwh": 10.2,
+          "mode": "normal",
+          "priority_soc_pct": 60,
+          "buffer_soc_pct": 80,
+          "buffer_start_soc_pct": 90,
+          "discharge_control": true,
+          "grid_charge_active": false,
+          "grid_charge_limit": 0.15
+        },
+        "smart_cost_type": "price",
+        "smart_cost_available": true,
+        "tariff_grid": 0.28,
+        "tariff_feedin": 0.08,
+        "tariff_co2": 180,
+        "loadpoints": [
+          {
+            "id": 1,
+            "title": "Garage Wallbox",
+            "mode": "pv",
+            "charge_power_w": 3600,
+            "connected": true,
+            "charging": true,
+            "enabled": true,
+            "vehicle_name": "vehicle_1",
+            "vehicle_soc_pct": 64,
+            "vehicle_range_km": 250,
+            "limit_soc_pct": 80,
+            "effective_limit_soc_pct": 80,
+            "effective_plan_soc_pct": null,
+            "limit_energy_kwh": 0,
+            "charged_energy_wh": 12400,
+            "min_current_a": 6,
+            "max_current_a": 16,
+            "phases_configured": 3,
+            "phases_active": 3,
+            "plan_active": false,
+            "plan_time": null,
+            "plan_soc_pct": null,
+            "smart_cost_active": false,
+            "smart_cost_limit": null
+          }
+        ]
+      },
+      "canonical": {
+        "site_title": "Example Home",
+        "evcc_version": "0.200.0",
+        "currency": "EUR",
+        "pv_power_w": 4200,
+        "grid_power_w": -1500,
+        "home_power_w": 800,
+        "autarky_home_ratio": null,
+        "autarky_loadpoints_ratio": null,
+        "green_share_home_pct": 100,
+        "green_share_loadpoints_pct": 85,
+        "battery": {
+          "configured": true,
+          "soc_pct": 78,
+          "power_w": -1900,
+          "capacity_kwh": 10.2,
+          "mode": "normal",
+          "priority_soc_pct": 60,
+          "buffer_soc_pct": 80,
+          "buffer_start_soc_pct": 90,
+          "discharge_control": true,
+          "grid_charge_active": false,
+          "grid_charge_limit": 0.15
+        },
+        "smart_cost_type": "price",
+        "smart_cost_available": true,
+        "tariff_grid": 0.28,
+        "tariff_feedin": 0.08,
+        "tariff_co2": 180,
+        "loadpoints": [
+          {
+            "id": 1,
+            "title": "Garage Wallbox",
+            "mode": "pv",
+            "charge_power_w": 3600,
+            "connected": true,
+            "charging": true,
+            "enabled": true,
+            "vehicle_name": "vehicle_1",
+            "vehicle_soc_pct": 64,
+            "vehicle_range_km": 250,
+            "limit_soc_pct": 80,
+            "effective_limit_soc_pct": 80,
+            "effective_plan_soc_pct": null,
+            "limit_energy_kwh": 0,
+            "charged_energy_wh": 12400,
+            "min_current_a": 6,
+            "max_current_a": 16,
+            "phases_configured": 3,
+            "phases_active": 3,
+            "plan_active": false,
+            "plan_time": null,
+            "plan_soc_pct": null,
+            "smart_cost_active": false,
+            "smart_cost_limit": null
+          }
+        ]
+      },
+      "read_only": true,
+      "synthetic": true,
+      "write_calls": 0,
+      "trusted": false
+    }
+  },
+  {
+    "name": "missing_metrics",
+    "request": {
+      "tool": "get_energy_summary",
+      "arguments": {},
+      "fixture": {
+        "method": "GET",
+        "path": "/api/state",
+        "status": 200,
+        "response_body": {
+          "loadpoints": []
+        }
+      }
+    },
+    "expected": {
+      "legacy": {
+        "site_title": null,
+        "evcc_version": null,
+        "currency": null,
+        "pv_power_w": 0,
+        "grid_power_w": 0,
+        "home_power_w": 0,
+        "autarky_home_ratio": null,
+        "autarky_loadpoints_ratio": null,
+        "green_share_home_pct": null,
+        "green_share_loadpoints_pct": null,
+        "battery": {
+          "configured": false,
+          "soc_pct": null,
+          "power_w": null,
+          "capacity_kwh": null,
+          "mode": null,
+          "priority_soc_pct": null,
+          "buffer_soc_pct": null,
+          "buffer_start_soc_pct": null,
+          "discharge_control": null,
+          "grid_charge_active": null,
+          "grid_charge_limit": null
+        },
+        "smart_cost_type": null,
+        "smart_cost_available": false,
+        "tariff_grid": null,
+        "tariff_feedin": null,
+        "tariff_co2": null,
+        "loadpoints": []
+      },
+      "canonical": {
+        "site_title": null,
+        "evcc_version": null,
+        "currency": null,
+        "pv_power_w": null,
+        "grid_power_w": null,
+        "home_power_w": null,
+        "autarky_home_ratio": null,
+        "autarky_loadpoints_ratio": null,
+        "green_share_home_pct": null,
+        "green_share_loadpoints_pct": null,
+        "battery": {
+          "configured": null,
+          "soc_pct": null,
+          "power_w": null,
+          "capacity_kwh": null,
+          "mode": null,
+          "priority_soc_pct": null,
+          "buffer_soc_pct": null,
+          "buffer_start_soc_pct": null,
+          "discharge_control": null,
+          "grid_charge_active": null,
+          "grid_charge_limit": null
+        },
+        "smart_cost_type": null,
+        "smart_cost_available": null,
+        "tariff_grid": null,
+        "tariff_feedin": null,
+        "tariff_co2": null,
+        "loadpoints": []
+      },
+      "read_only": true,
+      "synthetic": true,
+      "write_calls": 0,
+      "trusted": false
+    }
+  },
+  {
+    "name": "two_rows_true_zero_signed_and_goals",
+    "request": {
+      "tool": "get_energy_summary",
+      "arguments": {},
+      "fixture": {
+        "method": "GET",
+        "path": "/api/state",
+        "status": 200,
+        "response_body": {
+          "pvPower": 0,
+          "gridPower": 0,
+          "homePower": 0,
+          "autarkyHome": 0,
+          "autarkyLoadpoints": 1,
+          "smartCostAvailable": false,
+          "battery": {
+            "power": 0,
+            "soc": 0
+          },
+          "loadpoints": [
+            {
+              "chargePower": 0,
+              "connected": false,
+              "charging": false,
+              "enabled": false,
+              "vehicleSoc": 0,
+              "effectivePlanSoc": 0,
+              "effectivePlanId": 0,
+              "planActive": false,
+              "smartCostActive": false
+            },
+            {
+              "chargePower": -30,
+              "connected": true,
+              "charging": false,
+              "enabled": true,
+              "effectivePlanSoc": 100,
+              "effectivePlanId": 0,
+              "planActive": false,
+              "smartCostActive": false
+            }
+          ]
+        }
+      }
+    },
+    "expected": {
+      "legacy": {
+        "site_title": null,
+        "evcc_version": null,
+        "currency": null,
+        "pv_power_w": 0,
+        "grid_power_w": 0,
+        "home_power_w": 0,
+        "autarky_home_ratio": 0,
+        "autarky_loadpoints_ratio": 1,
+        "green_share_home_pct": null,
+        "green_share_loadpoints_pct": null,
+        "battery": {
+          "configured": true,
+          "soc_pct": 0,
+          "power_w": 0,
+          "capacity_kwh": null,
+          "mode": null,
+          "priority_soc_pct": null,
+          "buffer_soc_pct": null,
+          "buffer_start_soc_pct": null,
+          "discharge_control": null,
+          "grid_charge_active": null,
+          "grid_charge_limit": null
+        },
+        "smart_cost_type": null,
+        "smart_cost_available": false,
+        "tariff_grid": null,
+        "tariff_feedin": null,
+        "tariff_co2": null,
+        "loadpoints": [
+          {
+            "id": 1,
+            "title": null,
+            "mode": null,
+            "charge_power_w": 0,
+            "connected": false,
+            "charging": false,
+            "enabled": false,
+            "vehicle_name": null,
+            "vehicle_soc_pct": 0,
+            "vehicle_range_km": null,
+            "limit_soc_pct": null,
+            "effective_limit_soc_pct": null,
+            "effective_plan_soc_pct": 0,
+            "limit_energy_kwh": null,
+            "charged_energy_wh": null,
+            "min_current_a": null,
+            "max_current_a": null,
+            "phases_configured": null,
+            "phases_active": null,
+            "plan_active": false,
+            "plan_time": null,
+            "plan_soc_pct": null,
+            "smart_cost_active": false,
+            "smart_cost_limit": null
+          },
+          {
+            "id": 2,
+            "title": null,
+            "mode": null,
+            "charge_power_w": -30,
+            "connected": true,
+            "charging": false,
+            "enabled": true,
+            "vehicle_name": null,
+            "vehicle_soc_pct": null,
+            "vehicle_range_km": null,
+            "limit_soc_pct": null,
+            "effective_limit_soc_pct": null,
+            "effective_plan_soc_pct": 100,
+            "limit_energy_kwh": null,
+            "charged_energy_wh": null,
+            "min_current_a": null,
+            "max_current_a": null,
+            "phases_configured": null,
+            "phases_active": null,
+            "plan_active": false,
+            "plan_time": null,
+            "plan_soc_pct": null,
+            "smart_cost_active": false,
+            "smart_cost_limit": null
+          }
+        ]
+      },
+      "canonical": {
+        "site_title": null,
+        "evcc_version": null,
+        "currency": null,
+        "pv_power_w": 0,
+        "grid_power_w": 0,
+        "home_power_w": 0,
+        "autarky_home_ratio": 0,
+        "autarky_loadpoints_ratio": 1,
+        "green_share_home_pct": null,
+        "green_share_loadpoints_pct": null,
+        "battery": {
+          "configured": true,
+          "soc_pct": 0,
+          "power_w": 0,
+          "capacity_kwh": null,
+          "mode": null,
+          "priority_soc_pct": null,
+          "buffer_soc_pct": null,
+          "buffer_start_soc_pct": null,
+          "discharge_control": null,
+          "grid_charge_active": null,
+          "grid_charge_limit": null
+        },
+        "smart_cost_type": null,
+        "smart_cost_available": false,
+        "tariff_grid": null,
+        "tariff_feedin": null,
+        "tariff_co2": null,
+        "loadpoints": [
+          {
+            "id": 1,
+            "title": null,
+            "mode": null,
+            "charge_power_w": 0,
+            "connected": false,
+            "charging": false,
+            "enabled": false,
+            "vehicle_name": null,
+            "vehicle_soc_pct": 0,
+            "vehicle_range_km": null,
+            "limit_soc_pct": null,
+            "effective_limit_soc_pct": null,
+            "effective_plan_soc_pct": 0,
+            "limit_energy_kwh": null,
+            "charged_energy_wh": null,
+            "min_current_a": null,
+            "max_current_a": null,
+            "phases_configured": null,
+            "phases_active": null,
+            "plan_active": false,
+            "plan_time": null,
+            "plan_soc_pct": null,
+            "smart_cost_active": false,
+            "smart_cost_limit": null
+          },
+          {
+            "id": 2,
+            "title": null,
+            "mode": null,
+            "charge_power_w": -30,
+            "connected": true,
+            "charging": false,
+            "enabled": true,
+            "vehicle_name": null,
+            "vehicle_soc_pct": null,
+            "vehicle_range_km": null,
+            "limit_soc_pct": null,
+            "effective_limit_soc_pct": null,
+            "effective_plan_soc_pct": 100,
+            "limit_energy_kwh": null,
+            "charged_energy_wh": null,
+            "min_current_a": null,
+            "max_current_a": null,
+            "phases_configured": null,
+            "phases_active": null,
+            "plan_active": false,
+            "plan_time": null,
+            "plan_soc_pct": null,
+            "smart_cost_active": false,
+            "smart_cost_limit": null
+          }
+        ]
+      },
+      "read_only": true,
+      "synthetic": true,
+      "write_calls": 0,
+      "trusted": false
+    }
+  },
+  {
+    "name": "plan_goal_not_measured_or_ready",
+    "request": {
+      "tool": "get_energy_summary",
+      "arguments": {},
+      "fixture": {
+        "method": "GET",
+        "path": "/api/state",
+        "status": 200,
+        "response_body": {
+          "loadpoints": [
+            {
+              "effectivePlanSoc": 55,
+              "effectivePlanId": 0
+            }
+          ]
+        }
+      }
+    },
+    "expected": {
+      "legacy": {
+        "site_title": null,
+        "evcc_version": null,
+        "currency": null,
+        "pv_power_w": 0,
+        "grid_power_w": 0,
+        "home_power_w": 0,
+        "autarky_home_ratio": null,
+        "autarky_loadpoints_ratio": null,
+        "green_share_home_pct": null,
+        "green_share_loadpoints_pct": null,
+        "battery": {
+          "configured": false,
+          "soc_pct": null,
+          "power_w": null,
+          "capacity_kwh": null,
+          "mode": null,
+          "priority_soc_pct": null,
+          "buffer_soc_pct": null,
+          "buffer_start_soc_pct": null,
+          "discharge_control": null,
+          "grid_charge_active": null,
+          "grid_charge_limit": null
+        },
+        "smart_cost_type": null,
+        "smart_cost_available": false,
+        "tariff_grid": null,
+        "tariff_feedin": null,
+        "tariff_co2": null,
+        "loadpoints": [
+          {
+            "id": 1,
+            "title": null,
+            "mode": null,
+            "charge_power_w": 0,
+            "connected": false,
+            "charging": false,
+            "enabled": false,
+            "vehicle_name": null,
+            "vehicle_soc_pct": null,
+            "vehicle_range_km": null,
+            "limit_soc_pct": null,
+            "effective_limit_soc_pct": null,
+            "effective_plan_soc_pct": 55,
+            "limit_energy_kwh": null,
+            "charged_energy_wh": null,
+            "min_current_a": null,
+            "max_current_a": null,
+            "phases_configured": null,
+            "phases_active": null,
+            "plan_active": false,
+            "plan_time": null,
+            "plan_soc_pct": null,
+            "smart_cost_active": false,
+            "smart_cost_limit": null
+          }
+        ]
+      },
+      "canonical": {
+        "site_title": null,
+        "evcc_version": null,
+        "currency": null,
+        "pv_power_w": null,
+        "grid_power_w": null,
+        "home_power_w": null,
+        "autarky_home_ratio": null,
+        "autarky_loadpoints_ratio": null,
+        "green_share_home_pct": null,
+        "green_share_loadpoints_pct": null,
+        "battery": {
+          "configured": null,
+          "soc_pct": null,
+          "power_w": null,
+          "capacity_kwh": null,
+          "mode": null,
+          "priority_soc_pct": null,
+          "buffer_soc_pct": null,
+          "buffer_start_soc_pct": null,
+          "discharge_control": null,
+          "grid_charge_active": null,
+          "grid_charge_limit": null
+        },
+        "smart_cost_type": null,
+        "smart_cost_available": null,
+        "tariff_grid": null,
+        "tariff_feedin": null,
+        "tariff_co2": null,
+        "loadpoints": [
+          {
+            "id": 1,
+            "title": null,
+            "mode": null,
+            "charge_power_w": null,
+            "connected": null,
+            "charging": null,
+            "enabled": null,
+            "vehicle_name": null,
+            "vehicle_soc_pct": null,
+            "vehicle_range_km": null,
+            "limit_soc_pct": null,
+            "effective_limit_soc_pct": null,
+            "effective_plan_soc_pct": 55,
+            "limit_energy_kwh": null,
+            "charged_energy_wh": null,
+            "min_current_a": null,
+            "max_current_a": null,
+            "phases_configured": null,
+            "phases_active": null,
+            "plan_active": null,
+            "plan_time": null,
+            "plan_soc_pct": null,
+            "smart_cost_active": null,
+            "smart_cost_limit": null
+          }
+        ]
+      },
+      "read_only": true,
+      "synthetic": true,
+      "write_calls": 0,
+      "trusted": false
+    }
+  },
+  {
+    "name": "explicit_null_and_invalid_vs_absent",
+    "request": {
+      "tool": "get_energy_summary",
+      "arguments": {},
+      "fixture": {
+        "method": "GET",
+        "path": "/api/state",
+        "status": 200,
+        "response_body": {
+          "homePower": null,
+          "autarkyHome": -1,
+          "autarkyLoadpoints": true,
+          "loadpoints": [
+            {
+              "chargePower": null,
+              "vehicleSoc": "unknown",
+              "effectivePlanSoc": 101,
+              "connected": null
+            },
+            {
+              "chargePower": "wrong",
+              "effectivePlanSoc": "42",
+              "charging": 1
+            }
+          ]
+        }
+      }
+    },
+    "expected": {
+      "legacy": {
+        "site_title": null,
+        "evcc_version": null,
+        "currency": null,
+        "pv_power_w": 0,
+        "grid_power_w": 0,
+        "home_power_w": null,
+        "autarky_home_ratio": null,
+        "autarky_loadpoints_ratio": null,
+        "green_share_home_pct": null,
+        "green_share_loadpoints_pct": null,
+        "battery": {
+          "configured": false,
+          "soc_pct": null,
+          "power_w": null,
+          "capacity_kwh": null,
+          "mode": null,
+          "priority_soc_pct": null,
+          "buffer_soc_pct": null,
+          "buffer_start_soc_pct": null,
+          "discharge_control": null,
+          "grid_charge_active": null,
+          "grid_charge_limit": null
+        },
+        "smart_cost_type": null,
+        "smart_cost_available": false,
+        "tariff_grid": null,
+        "tariff_feedin": null,
+        "tariff_co2": null,
+        "loadpoints": [
+          {
+            "id": 1,
+            "title": null,
+            "mode": null,
+            "charge_power_w": null,
+            "connected": false,
+            "charging": false,
+            "enabled": false,
+            "vehicle_name": null,
+            "vehicle_soc_pct": "unknown",
+            "vehicle_range_km": null,
+            "limit_soc_pct": null,
+            "effective_limit_soc_pct": null,
+            "effective_plan_soc_pct": null,
+            "limit_energy_kwh": null,
+            "charged_energy_wh": null,
+            "min_current_a": null,
+            "max_current_a": null,
+            "phases_configured": null,
+            "phases_active": null,
+            "plan_active": false,
+            "plan_time": null,
+            "plan_soc_pct": null,
+            "smart_cost_active": false,
+            "smart_cost_limit": null
+          },
+          {
+            "id": 2,
+            "title": null,
+            "mode": null,
+            "charge_power_w": "wrong",
+            "connected": false,
+            "charging": false,
+            "enabled": false,
+            "vehicle_name": null,
+            "vehicle_soc_pct": null,
+            "vehicle_range_km": null,
+            "limit_soc_pct": null,
+            "effective_limit_soc_pct": null,
+            "effective_plan_soc_pct": null,
+            "limit_energy_kwh": null,
+            "charged_energy_wh": null,
+            "min_current_a": null,
+            "max_current_a": null,
+            "phases_configured": null,
+            "phases_active": null,
+            "plan_active": false,
+            "plan_time": null,
+            "plan_soc_pct": null,
+            "smart_cost_active": false,
+            "smart_cost_limit": null
+          }
+        ]
+      },
+      "canonical": {
+        "site_title": null,
+        "evcc_version": null,
+        "currency": null,
+        "pv_power_w": null,
+        "grid_power_w": null,
+        "home_power_w": null,
+        "autarky_home_ratio": null,
+        "autarky_loadpoints_ratio": null,
+        "green_share_home_pct": null,
+        "green_share_loadpoints_pct": null,
+        "battery": {
+          "configured": null,
+          "soc_pct": null,
+          "power_w": null,
+          "capacity_kwh": null,
+          "mode": null,
+          "priority_soc_pct": null,
+          "buffer_soc_pct": null,
+          "buffer_start_soc_pct": null,
+          "discharge_control": null,
+          "grid_charge_active": null,
+          "grid_charge_limit": null
+        },
+        "smart_cost_type": null,
+        "smart_cost_available": null,
+        "tariff_grid": null,
+        "tariff_feedin": null,
+        "tariff_co2": null,
+        "loadpoints": [
+          {
+            "id": 1,
+            "title": null,
+            "mode": null,
+            "charge_power_w": null,
+            "connected": null,
+            "charging": null,
+            "enabled": null,
+            "vehicle_name": null,
+            "vehicle_soc_pct": null,
+            "vehicle_range_km": null,
+            "limit_soc_pct": null,
+            "effective_limit_soc_pct": null,
+            "effective_plan_soc_pct": null,
+            "limit_energy_kwh": null,
+            "charged_energy_wh": null,
+            "min_current_a": null,
+            "max_current_a": null,
+            "phases_configured": null,
+            "phases_active": null,
+            "plan_active": null,
+            "plan_time": null,
+            "plan_soc_pct": null,
+            "smart_cost_active": null,
+            "smart_cost_limit": null
+          },
+          {
+            "id": 2,
+            "title": null,
+            "mode": null,
+            "charge_power_w": null,
+            "connected": null,
+            "charging": null,
+            "enabled": null,
+            "vehicle_name": null,
+            "vehicle_soc_pct": null,
+            "vehicle_range_km": null,
+            "limit_soc_pct": null,
+            "effective_limit_soc_pct": null,
+            "effective_plan_soc_pct": null,
+            "limit_energy_kwh": null,
+            "charged_energy_wh": null,
+            "min_current_a": null,
+            "max_current_a": null,
+            "phases_configured": null,
+            "phases_active": null,
+            "plan_active": null,
+            "plan_time": null,
+            "plan_soc_pct": null,
+            "smart_cost_active": null,
+            "smart_cost_limit": null
+          }
+        ]
+      },
+      "read_only": true,
+      "synthetic": true,
+      "write_calls": 0,
+      "trusted": false
+    }
+  },
+  {
+    "name": "nested_fallback",
+    "request": {
+      "tool": "get_energy_summary",
+      "arguments": {},
+      "fixture": {
+        "method": "GET",
+        "path": "/api/state",
+        "status": 200,
+        "response_body": {
+          "pv": {
+            "power": 420.5
+          },
+          "grid": {
+            "power": -25.5
+          },
+          "loadpoints": []
+        }
+      }
+    },
+    "expected": {
+      "legacy": {
+        "site_title": null,
+        "evcc_version": null,
+        "currency": null,
+        "pv_power_w": 420.5,
+        "grid_power_w": -25.5,
+        "home_power_w": 0,
+        "autarky_home_ratio": null,
+        "autarky_loadpoints_ratio": null,
+        "green_share_home_pct": null,
+        "green_share_loadpoints_pct": null,
+        "battery": {
+          "configured": false,
+          "soc_pct": null,
+          "power_w": null,
+          "capacity_kwh": null,
+          "mode": null,
+          "priority_soc_pct": null,
+          "buffer_soc_pct": null,
+          "buffer_start_soc_pct": null,
+          "discharge_control": null,
+          "grid_charge_active": null,
+          "grid_charge_limit": null
+        },
+        "smart_cost_type": null,
+        "smart_cost_available": false,
+        "tariff_grid": null,
+        "tariff_feedin": null,
+        "tariff_co2": null,
+        "loadpoints": []
+      },
+      "canonical": {
+        "site_title": null,
+        "evcc_version": null,
+        "currency": null,
+        "pv_power_w": 420.5,
+        "grid_power_w": -25.5,
+        "home_power_w": null,
+        "autarky_home_ratio": null,
+        "autarky_loadpoints_ratio": null,
+        "green_share_home_pct": null,
+        "green_share_loadpoints_pct": null,
+        "battery": {
+          "configured": null,
+          "soc_pct": null,
+          "power_w": null,
+          "capacity_kwh": null,
+          "mode": null,
+          "priority_soc_pct": null,
+          "buffer_soc_pct": null,
+          "buffer_start_soc_pct": null,
+          "discharge_control": null,
+          "grid_charge_active": null,
+          "grid_charge_limit": null
+        },
+        "smart_cost_type": null,
+        "smart_cost_available": null,
+        "tariff_grid": null,
+        "tariff_feedin": null,
+        "tariff_co2": null,
+        "loadpoints": []
+      },
+      "read_only": true,
+      "synthetic": true,
+      "write_calls": 0,
+      "trusted": false
+    }
+  },
+  {
+    "name": "partial_aggregates_not_canonical",
+    "request": {
+      "tool": "get_energy_summary",
+      "arguments": {},
+      "fixture": {
+        "method": "GET",
+        "path": "/api/state",
+        "status": 200,
+        "response_body": {
+          "pv": [
+            {
+              "power": 120
+            },
+            {}
+          ],
+          "battery": [
+            {
+              "power": -50,
+              "soc": 85
+            },
+            {}
+          ],
+          "loadpoints": []
+        }
+      }
+    },
+    "expected": {
+      "legacy": {
+        "site_title": null,
+        "evcc_version": null,
+        "currency": null,
+        "pv_power_w": 120,
+        "grid_power_w": 0,
+        "home_power_w": 0,
+        "autarky_home_ratio": null,
+        "autarky_loadpoints_ratio": null,
+        "green_share_home_pct": null,
+        "green_share_loadpoints_pct": null,
+        "battery": {
+          "configured": true,
+          "soc_pct": 85,
+          "power_w": -50,
+          "capacity_kwh": null,
+          "mode": null,
+          "priority_soc_pct": null,
+          "buffer_soc_pct": null,
+          "buffer_start_soc_pct": null,
+          "discharge_control": null,
+          "grid_charge_active": null,
+          "grid_charge_limit": null
+        },
+        "smart_cost_type": null,
+        "smart_cost_available": false,
+        "tariff_grid": null,
+        "tariff_feedin": null,
+        "tariff_co2": null,
+        "loadpoints": []
+      },
+      "canonical": {
+        "site_title": null,
+        "evcc_version": null,
+        "currency": null,
+        "pv_power_w": null,
+        "grid_power_w": null,
+        "home_power_w": null,
+        "autarky_home_ratio": null,
+        "autarky_loadpoints_ratio": null,
+        "green_share_home_pct": null,
+        "green_share_loadpoints_pct": null,
+        "battery": {
+          "configured": true,
+          "soc_pct": null,
+          "power_w": null,
+          "capacity_kwh": null,
+          "mode": null,
+          "priority_soc_pct": null,
+          "buffer_soc_pct": null,
+          "buffer_start_soc_pct": null,
+          "discharge_control": null,
+          "grid_charge_active": null,
+          "grid_charge_limit": null
+        },
+        "smart_cost_type": null,
+        "smart_cost_available": null,
+        "tariff_grid": null,
+        "tariff_feedin": null,
+        "tariff_co2": null,
+        "loadpoints": []
+      },
+      "read_only": true,
+      "synthetic": true,
+      "write_calls": 0,
+      "trusted": false
+    }
+  },
+  {
+    "name": "complete_battery_sum_and_rounded_average",
+    "request": {
+      "tool": "get_energy_summary",
+      "arguments": {},
+      "fixture": {
+        "method": "GET",
+        "path": "/api/state",
+        "status": 200,
+        "response_body": {
+          "batteryCapacity": 10,
+          "battery": [
+            {
+              "power": 100,
+              "soc": 60.1
+            },
+            {
+              "power": -100,
+              "soc": 60.1
+            }
+          ],
+          "loadpoints": []
+        }
+      }
+    },
+    "expected": {
+      "legacy": {
+        "site_title": null,
+        "evcc_version": null,
+        "currency": null,
+        "pv_power_w": 0,
+        "grid_power_w": 0,
+        "home_power_w": 0,
+        "autarky_home_ratio": null,
+        "autarky_loadpoints_ratio": null,
+        "green_share_home_pct": null,
+        "green_share_loadpoints_pct": null,
+        "battery": {
+          "configured": true,
+          "soc_pct": 60.1,
+          "power_w": 0,
+          "capacity_kwh": 10,
+          "mode": null,
+          "priority_soc_pct": null,
+          "buffer_soc_pct": null,
+          "buffer_start_soc_pct": null,
+          "discharge_control": null,
+          "grid_charge_active": null,
+          "grid_charge_limit": null
+        },
+        "smart_cost_type": null,
+        "smart_cost_available": false,
+        "tariff_grid": null,
+        "tariff_feedin": null,
+        "tariff_co2": null,
+        "loadpoints": []
+      },
+      "canonical": {
+        "site_title": null,
+        "evcc_version": null,
+        "currency": null,
+        "pv_power_w": null,
+        "grid_power_w": null,
+        "home_power_w": null,
+        "autarky_home_ratio": null,
+        "autarky_loadpoints_ratio": null,
+        "green_share_home_pct": null,
+        "green_share_loadpoints_pct": null,
+        "battery": {
+          "configured": true,
+          "soc_pct": 60.1,
+          "power_w": 0,
+          "capacity_kwh": 10,
+          "mode": null,
+          "priority_soc_pct": null,
+          "buffer_soc_pct": null,
+          "buffer_start_soc_pct": null,
+          "discharge_control": null,
+          "grid_charge_active": null,
+          "grid_charge_limit": null
+        },
+        "smart_cost_type": null,
+        "smart_cost_available": null,
+        "tariff_grid": null,
+        "tariff_feedin": null,
+        "tariff_co2": null,
+        "loadpoints": []
+      },
+      "read_only": true,
+      "synthetic": true,
+      "write_calls": 0,
+      "trusted": false
+    }
+  },
+  {
+    "name": "empty_arrays",
+    "request": {
+      "tool": "get_energy_summary",
+      "arguments": {},
+      "fixture": {
+        "method": "GET",
+        "path": "/api/state",
+        "status": 200,
+        "response_body": {
+          "pv": [],
+          "battery": [],
+          "loadpoints": []
+        }
+      }
+    },
+    "expected": {
+      "legacy": {
+        "site_title": null,
+        "evcc_version": null,
+        "currency": null,
+        "pv_power_w": 0,
+        "grid_power_w": 0,
+        "home_power_w": 0,
+        "autarky_home_ratio": null,
+        "autarky_loadpoints_ratio": null,
+        "green_share_home_pct": null,
+        "green_share_loadpoints_pct": null,
+        "battery": {
+          "configured": false,
+          "soc_pct": null,
+          "power_w": null,
+          "capacity_kwh": null,
+          "mode": null,
+          "priority_soc_pct": null,
+          "buffer_soc_pct": null,
+          "buffer_start_soc_pct": null,
+          "discharge_control": null,
+          "grid_charge_active": null,
+          "grid_charge_limit": null
+        },
+        "smart_cost_type": null,
+        "smart_cost_available": false,
+        "tariff_grid": null,
+        "tariff_feedin": null,
+        "tariff_co2": null,
+        "loadpoints": []
+      },
+      "canonical": {
+        "site_title": null,
+        "evcc_version": null,
+        "currency": null,
+        "pv_power_w": null,
+        "grid_power_w": null,
+        "home_power_w": null,
+        "autarky_home_ratio": null,
+        "autarky_loadpoints_ratio": null,
+        "green_share_home_pct": null,
+        "green_share_loadpoints_pct": null,
+        "battery": {
+          "configured": false,
+          "soc_pct": null,
+          "power_w": null,
+          "capacity_kwh": null,
+          "mode": null,
+          "priority_soc_pct": null,
+          "buffer_soc_pct": null,
+          "buffer_start_soc_pct": null,
+          "discharge_control": null,
+          "grid_charge_active": null,
+          "grid_charge_limit": null
+        },
+        "smart_cost_type": null,
+        "smart_cost_available": null,
+        "tariff_grid": null,
+        "tariff_feedin": null,
+        "tariff_co2": null,
+        "loadpoints": []
+      },
+      "read_only": true,
+      "synthetic": true,
+      "write_calls": 0,
+      "trusted": false
+    }
+  },
+  {
+    "name": "battery_top_level_precedence",
+    "request": {
+      "tool": "get_energy_summary",
+      "arguments": {},
+      "fixture": {
+        "method": "GET",
+        "path": "/api/state",
+        "status": 200,
+        "response_body": {
+          "batterySoc": 77,
+          "batteryPower": 0,
+          "batteryCapacity": 10,
+          "battery": {
+            "soc": 1,
+            "power": 2,
+            "capacity": 3
+          },
+          "loadpoints": []
+        }
+      }
+    },
+    "expected": {
+      "legacy": {
+        "site_title": null,
+        "evcc_version": null,
+        "currency": null,
+        "pv_power_w": 0,
+        "grid_power_w": 0,
+        "home_power_w": 0,
+        "autarky_home_ratio": null,
+        "autarky_loadpoints_ratio": null,
+        "green_share_home_pct": null,
+        "green_share_loadpoints_pct": null,
+        "battery": {
+          "configured": true,
+          "soc_pct": 77,
+          "power_w": 0,
+          "capacity_kwh": 10,
+          "mode": null,
+          "priority_soc_pct": null,
+          "buffer_soc_pct": null,
+          "buffer_start_soc_pct": null,
+          "discharge_control": null,
+          "grid_charge_active": null,
+          "grid_charge_limit": null
+        },
+        "smart_cost_type": null,
+        "smart_cost_available": false,
+        "tariff_grid": null,
+        "tariff_feedin": null,
+        "tariff_co2": null,
+        "loadpoints": []
+      },
+      "canonical": {
+        "site_title": null,
+        "evcc_version": null,
+        "currency": null,
+        "pv_power_w": null,
+        "grid_power_w": null,
+        "home_power_w": null,
+        "autarky_home_ratio": null,
+        "autarky_loadpoints_ratio": null,
+        "green_share_home_pct": null,
+        "green_share_loadpoints_pct": null,
+        "battery": {
+          "configured": true,
+          "soc_pct": 77,
+          "power_w": 0,
+          "capacity_kwh": 10,
+          "mode": null,
+          "priority_soc_pct": null,
+          "buffer_soc_pct": null,
+          "buffer_start_soc_pct": null,
+          "discharge_control": null,
+          "grid_charge_active": null,
+          "grid_charge_limit": null
+        },
+        "smart_cost_type": null,
+        "smart_cost_available": null,
+        "tariff_grid": null,
+        "tariff_feedin": null,
+        "tariff_co2": null,
+        "loadpoints": []
+      },
+      "read_only": true,
+      "synthetic": true,
+      "write_calls": 0,
+      "trusted": false
+    }
+  },
+  {
+    "name": "explicit_pv_zero_over_nested",
+    "request": {
+      "tool": "get_energy_summary",
+      "arguments": {},
+      "fixture": {
+        "method": "GET",
+        "path": "/api/state",
+        "status": 200,
+        "response_body": {
+          "pvPower": 0,
+          "pv": [
+            {
+              "power": 100
+            }
+          ],
+          "loadpoints": []
+        }
+      }
+    },
+    "expected": {
+      "legacy": {
+        "site_title": null,
+        "evcc_version": null,
+        "currency": null,
+        "pv_power_w": 0,
+        "grid_power_w": 0,
+        "home_power_w": 0,
+        "autarky_home_ratio": null,
+        "autarky_loadpoints_ratio": null,
+        "green_share_home_pct": null,
+        "green_share_loadpoints_pct": null,
+        "battery": {
+          "configured": false,
+          "soc_pct": null,
+          "power_w": null,
+          "capacity_kwh": null,
+          "mode": null,
+          "priority_soc_pct": null,
+          "buffer_soc_pct": null,
+          "buffer_start_soc_pct": null,
+          "discharge_control": null,
+          "grid_charge_active": null,
+          "grid_charge_limit": null
+        },
+        "smart_cost_type": null,
+        "smart_cost_available": false,
+        "tariff_grid": null,
+        "tariff_feedin": null,
+        "tariff_co2": null,
+        "loadpoints": []
+      },
+      "canonical": {
+        "site_title": null,
+        "evcc_version": null,
+        "currency": null,
+        "pv_power_w": 0,
+        "grid_power_w": null,
+        "home_power_w": null,
+        "autarky_home_ratio": null,
+        "autarky_loadpoints_ratio": null,
+        "green_share_home_pct": null,
+        "green_share_loadpoints_pct": null,
+        "battery": {
+          "configured": null,
+          "soc_pct": null,
+          "power_w": null,
+          "capacity_kwh": null,
+          "mode": null,
+          "priority_soc_pct": null,
+          "buffer_soc_pct": null,
+          "buffer_start_soc_pct": null,
+          "discharge_control": null,
+          "grid_charge_active": null,
+          "grid_charge_limit": null
+        },
+        "smart_cost_type": null,
+        "smart_cost_available": null,
+        "tariff_grid": null,
+        "tariff_feedin": null,
+        "tariff_co2": null,
+        "loadpoints": []
+      },
+      "read_only": true,
+      "synthetic": true,
+      "write_calls": 0,
+      "trusted": false
+    }
+  },
+  {
+    "name": "missing_loadpoints",
+    "request": {
+      "tool": "get_energy_summary",
+      "arguments": {},
+      "fixture": {
+        "method": "GET",
+        "path": "/api/state",
+        "status": 200,
+        "response_body": {}
+      }
+    },
+    "expected": {
+      "error": "upstream",
+      "status": 502
+    }
+  },
+  {
+    "name": "null_loadpoints",
+    "request": {
+      "tool": "get_energy_summary",
+      "arguments": {},
+      "fixture": {
+        "method": "GET",
+        "path": "/api/state",
+        "status": 200,
+        "response_body": {
+          "loadpoints": null
+        }
+      }
+    },
+    "expected": {
+      "error": "upstream",
+      "status": 502
+    }
+  },
+  {
+    "name": "wrong_loadpoints",
+    "request": {
+      "tool": "get_energy_summary",
+      "arguments": {},
+      "fixture": {
+        "method": "GET",
+        "path": "/api/state",
+        "status": 200,
+        "response_body": {
+          "loadpoints": {}
+        }
+      }
+    },
+    "expected": {
+      "error": "upstream",
+      "status": 502
+    }
+  },
+  {
+    "name": "bad_row",
+    "request": {
+      "tool": "get_energy_summary",
+      "arguments": {},
+      "fixture": {
+        "method": "GET",
+        "path": "/api/state",
+        "status": 200,
+        "response_body": {
+          "loadpoints": [
+            3
+          ]
+        }
+      }
+    },
+    "expected": {
+      "error": "upstream",
+      "status": 502
+    }
+  },
+  {
+    "name": "wrong_body",
+    "request": {
+      "tool": "get_energy_summary",
+      "arguments": {},
+      "fixture": {
+        "method": "GET",
+        "path": "/api/state",
+        "status": 200,
+        "response_body": []
+      }
+    },
+    "expected": {
+      "error": "upstream",
+      "status": 502
+    }
+  },
+  {
+    "name": "bad_status",
+    "request": {
+      "tool": "get_energy_summary",
+      "arguments": {},
+      "fixture": {
+        "method": "GET",
+        "path": "/api/state",
+        "status": 503,
+        "response_body": {
+          "loadpoints": []
+        }
+      }
+    },
+    "expected": {
+      "error": "upstream",
+      "status": 502
+    }
+  },
+  {
+    "name": "wrong_method",
+    "request": {
+      "tool": "get_energy_summary",
+      "arguments": {},
+      "fixture": {
+        "method": "PUT",
+        "path": "/api/state",
+        "status": 200,
+        "response_body": {
+          "loadpoints": []
+        }
+      }
+    },
+    "expected": {
+      "error": "validation"
+    }
+  },
+  {
+    "name": "wrong_path",
+    "request": {
+      "tool": "get_energy_summary",
+      "arguments": {},
+      "fixture": {
+        "method": "GET",
+        "path": "/api/other",
+        "status": 200,
+        "response_body": {
+          "loadpoints": []
+        }
+      }
+    },
+    "expected": {
+      "error": "validation"
+    }
+  },
+  {
+    "name": "wrong_tool",
+    "request": {
+      "tool": "set_mode",
+      "arguments": {},
+      "fixture": {
+        "method": "GET",
+        "path": "/api/state",
+        "status": 200,
+        "response_body": {
+          "loadpoints": []
+        }
+      }
+    },
+    "expected": {
+      "error": "validation"
+    }
+  },
+  {
+    "name": "extra_args",
+    "request": {
+      "tool": "get_energy_summary",
+      "arguments": {
+        "mode": "now"
+      },
+      "fixture": {
+        "method": "GET",
+        "path": "/api/state",
+        "status": 200,
+        "response_body": {
+          "loadpoints": []
+        }
+      }
+    },
+    "expected": {
+      "error": "validation"
+    }
+  }
+]

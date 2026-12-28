@@ -1,0 +1,100 @@
+name: HA and EVCC Rust-dialect comparator (not hosted Rattle-native)
+on:
+  pull_request:
+    branches: [main]
+    paths: ['research/ha-state-fixture/**', 'research/evcc-energy-fixture/**', 'research/ha-evcc-fixture-SHA256SUMS', '.github/workflows/research-ha-evcc-comparator.yml']
+  push:
+    branches: ['prototype-rattle-*', main]
+    paths: ['research/ha-state-fixture/**', 'research/evcc-energy-fixture/**', 'research/ha-evcc-fixture-SHA256SUMS', '.github/workflows/research-ha-evcc-comparator.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  rust-comparator-not-native-rattle:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Pinned public source manifest and ordinary Rust toolchain
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(uname -m)" = x86_64
+          cd "$GITHUB_WORKSPACE"
+          out="$RUNNER_TEMP/ha-evcc-comparator"
+          mkdir -m700 "$out"
+          mkdir "$out/evidence" "$out/home"
+          printf '%s  %s\n' d9951fb9824fa4e2772399ab11fa984300cdc12bbf4a498313150747545cde9a research/ha-evcc-fixture-SHA256SUMS | sha256sum --check
+          sha256sum --check research/ha-evcc-fixture-SHA256SUMS | tee "$out/evidence/source-check.txt"
+          # Official version-pinned Rust comparator, not Rattle. Toolchain
+          # download is before namespace entry; no package/dependency build.
+          rustup toolchain install 1.85.1 --profile minimal --no-self-update
+          compiler="$(rustup which --toolchain 1.85.1 rustc)"
+          test -x "$compiler"
+          "$compiler" --version --verbose | tee "$out/evidence/rustc-identity.txt"
+          grep -Fxq 'release: 1.85.1' "$out/evidence/rustc-identity.txt"
+          grep -Fxq 'commit-hash: 4eb161250e340c8f48f66e2b929ef4a5bed7c181' "$out/evidence/rustc-identity.txt"
+          grep -Fxq 'host: x86_64-unknown-linux-gnu' "$out/evidence/rustc-identity.txt"
+          sha256sum "$compiler" | tee "$out/evidence/compiler-sha256.txt"
+          printf '%s\n' "$compiler" > "$out/compiler.path"
+          {
+            git rev-parse HEAD
+            printf '%s\n' 'Hosted standard Rust comparator only; native Rattle/proof claims prohibited.'
+          } | tee "$out/evidence/scope.txt"
+      - name: Compile and run fictional process fixtures in disconnected namespace
+        shell: bash
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/ha-evcc-comparator"
+          compiler="$(cat "$out/compiler.path")"
+          # Root sets up namespace and drops privilege before any candidate
+          # code/compiler or Python runs. No secret env or host-network fallback.
+          sudo --non-interactive unshare --net -- /bin/bash -euo pipefail -c '
+            ip link set lo down
+            test "$(ip -o link show | wc -l)" -eq 1
+            ip -o link show lo | grep -Eq "state DOWN"
+            test -z "$(ip -4 route show default)"
+            test -z "$(ip -6 route show default)"
+            printf "%s\n" "Disposable namespace: loopback down; IPv4/IPv6 default routes absent"
+            exec runuser -u "$1" -- /usr/bin/env -i PATH=/usr/bin:/bin LANG=C.UTF-8 HOME="$4/home" /bin/bash -euo pipefail -c '\''
+              compiler="$1"
+              source="$2"
+              out="$3"
+              /usr/bin/timeout 90s "$compiler" --edition=2021 -D warnings "$source/research/ha-state-fixture/src/main.rs" -o "$out/ha-state-comparator"
+              /usr/bin/timeout 90s "$compiler" --edition=2021 -D warnings "$source/research/evcc-energy-fixture/src/main.rs" -o "$out/evcc-energy-comparator"
+              /usr/bin/timeout 30s /usr/bin/python3 -I "$source/research/ha-state-fixture/conformance.py" "$out/ha-state-comparator" | tee "$out/evidence/ha-conformance.json"
+              /usr/bin/timeout 30s /usr/bin/python3 -I "$source/research/ha-state-fixture/edge_cases.py" "$out/ha-state-comparator" | tee "$out/evidence/ha-edges.txt"
+              printf "%s\n" "EVCC shared script process-count wording does not indicate compiler identity; ordinary Rust comparator only."
+              /usr/bin/timeout 30s /usr/bin/python3 -I "$source/research/evcc-energy-fixture/conformance.py" "$out/evcc-energy-comparator" | tee "$out/evidence/evcc-conformance.txt"
+              /usr/bin/timeout 30s /usr/bin/python3 -I "$source/research/evcc-energy-fixture/fence_conformance.py" "$out/evcc-energy-comparator" | tee "$out/evidence/evcc-fences.txt"
+            '\'' _ "$2" "$3" "$4"
+          ' _ "$(id -un)" "$compiler" "$GITHUB_WORKSPACE" "$out" | tee "$out/evidence/disconnected-run.txt"
+          grep -Fxq 'Disposable namespace: loopback down; IPv4/IPv6 default routes absent' "$out/evidence/disconnected-run.txt"
+          python3 -I - "$out/evidence/ha-conformance.json" <<'PY'
+          import json,pathlib,sys
+          result=json.loads(pathlib.Path(sys.argv[1]).read_text())
+          if result!={'total':826,'pass':826,'validation_no_call':15,'synthetic_get_receipts':811,'failures':[]}:
+              raise SystemExit('HA comparator gate mismatch')
+          PY
+          test "$(grep -c '^PASS ' "$out/evidence/ha-edges.txt")" -eq 10
+          grep -Fxq '10 Rattle-dialect framing/fence vectors passed; synthetic only' "$out/evidence/ha-edges.txt"
+          test "$(grep -c '^PASS ' "$out/evidence/evcc-conformance.txt")" -eq 21
+          grep -Fxq '21/21 actual native process full JSON comparisons passed' "$out/evidence/evcc-conformance.txt"
+          test "$(grep -c '^PASS ' "$out/evidence/evcc-fences.txt")" -eq 7
+          grep -Fxq '7/7 candidate-only process fences' "$out/evidence/evcc-fences.txt"
+          for executable in "$out/ha-state-comparator" "$out/evcc-energy-comparator"; do
+            file "$executable" | tee -a "$out/evidence/comparator-file.txt"
+            file "$executable" | grep -Eq 'ELF 64-bit LSB (pie )?executable, x86-64'
+            sha256sum "$executable" | tee -a "$out/evidence/comparator-sha256.txt"
+          done
+          echo 'HA Rust comparator 826+10 and EVCC Rust comparator 21+7 passed; not hosted Rattle-native or proof.'
+      - name: Preserve comparator evidence only (no binaries or toolchain)
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: rattle-ha-evcc-standard-rust-comparator-${{ github.sha }}
+          path: ${{ runner.temp }}/ha-evcc-comparator/evidence/
+          if-no-files-found: warn
+          retention-days: 7

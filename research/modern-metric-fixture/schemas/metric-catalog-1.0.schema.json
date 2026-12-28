@@ -1,0 +1,163 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "contract_version": {
+      "const": "1.0"
+    },
+    "kind": {
+      "const": "metric-catalog"
+    },
+    "capability_id": {
+      "const": "capability:metric-catalog-list"
+    },
+    "request_id": {
+      "type": "string",
+      "pattern": "^request:[a-z0-9][a-z0-9-]{0,62}$"
+    },
+    "as_of": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{3})?Z$"
+    },
+    "filter": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "prefix": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "limit": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 500
+        }
+      },
+      "required": [
+        "prefix",
+        "limit"
+      ]
+    },
+    "count": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 500
+    },
+    "names": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "maxLength": 4096
+      },
+      "maxItems": 500
+    },
+    "provenance": {
+      "$ref": "#/$defs/provenance"
+    },
+    "freshness": {
+      "$ref": "#/$defs/freshness"
+    }
+  },
+  "required": [
+    "contract_version",
+    "kind",
+    "capability_id",
+    "request_id",
+    "as_of",
+    "filter",
+    "count",
+    "names",
+    "provenance",
+    "freshness"
+  ],
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://example.invalid/cave/domain/metric-catalog-1.0.schema.json",
+  "$defs": {
+    "provenance": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "adapter_id": {
+          "type": "string",
+          "pattern": "^adapter:[a-z0-9][a-z0-9-]{0,62}$"
+        },
+        "source_revision": {
+          "type": "string",
+          "pattern": "^(?:[0-9a-f]{40}|[0-9a-f]{64})$"
+        },
+        "sample_id": {
+          "type": "string",
+          "pattern": "^sample:[a-z0-9][a-z0-9-]{0,62}$"
+        },
+        "method": {
+          "enum": [
+            "observed",
+            "derived",
+            "estimated",
+            "forecast"
+          ]
+        },
+        "environment": {
+          "const": "synthetic"
+        }
+      },
+      "required": [
+        "adapter_id",
+        "source_revision",
+        "sample_id",
+        "method",
+        "environment"
+      ]
+    },
+    "freshness": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "state": {
+          "enum": [
+            "fresh",
+            "stale",
+            "unknown",
+            "error"
+          ]
+        },
+        "observed_at": {
+          "oneOf": [
+            {
+              "type": "string",
+              "format": "date-time",
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{3})?Z$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "received_at": {
+          "oneOf": [
+            {
+              "type": "string",
+              "format": "date-time",
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{3})?Z$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "ttl_ms": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 86400000
+        }
+      },
+      "required": [
+        "state",
+        "observed_at",
+        "received_at",
+        "ttl_ms"
+      ]
+    }
+  }
+}

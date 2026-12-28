@@ -1,0 +1,10 @@
+load("@rattle//bazel:rules.bzl", "rattle_binary")
+
+# Only synthetic fixture projection. Existing Rattle Rust-dialect stdio parser is unproved.
+rattle_binary(
+    name = "evcc_energy_fixture",
+    root = "src/main.rs",
+    srcs = ["src/main.rs"],
+    deps = ["@rattle//library/std"],
+    proved = False,
+)

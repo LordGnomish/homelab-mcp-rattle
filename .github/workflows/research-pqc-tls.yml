@@ -1,0 +1,26 @@
+name: PQC hybrid TLS research
+on:
+  pull_request:
+    branches: [main]
+    paths: ['research/pqc_tls/**', 'src/pqc_admission.rt', 'main.blood', 'expected-native-tests.txt', '.github/workflows/research-pqc-tls.yml']
+  push:
+    branches: ['prototype-rattle-*', 'prototype-blood-*', main]
+    paths: ['research/pqc_tls/**', 'src/pqc_admission.rt', 'main.blood', 'expected-native-tests.txt', '.github/workflows/research-pqc-tls.yml']
+permissions:
+  contents: read
+jobs:
+  pqc-provider:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Distribution-signed OpenSSL provider headers
+        run: |
+          set -euo pipefail
+          sudo apt-get update -q
+          sudo apt-get install -y --no-install-recommends libssl-dev openssl
+          dpkg-query -W libssl-dev openssl
+      - name: Actual hybrid mTLS memory BIO handshakes
+        run: bash research/pqc_tls/test_pqc.sh

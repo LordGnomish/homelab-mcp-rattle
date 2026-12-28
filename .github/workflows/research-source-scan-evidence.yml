@@ -1,0 +1,80 @@
+name: Independent Rattle source scan evidence
+'on':
+  pull_request:
+    branches:
+    - main
+  workflow_dispatch: null
+permissions:
+  contents: read
+jobs:
+  source-scans:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 15
+    steps:
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      with:
+        persist-credentials: false
+        fetch-depth: 0
+    - name: Evidence inventory only (admission gate remains separate)
+      shell: bash
+      run: |
+        set -euo pipefail
+        evidence="$RUNNER_TEMP/public-quality-evidence"
+        mkdir -p "$evidence"
+        # Evidence only: the existing source-quality job remains a separate strict admission gate.
+        python3 -I - "$evidence/source-inventory.json" <<'PYCODE'
+        import importlib.util, json, pathlib, sys
+        root=pathlib.Path.cwd()
+        spec=importlib.util.spec_from_file_location("source_gate", root/"security/check_repository.py")
+        guard=importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(guard)
+        policy=json.loads((root/"security/policy.json").read_text(encoding="utf-8"))
+        report=guard.inventory(root,guard.tracked_paths(root),policy)
+        expected={"dependency/build manifest inventory changed: review hashes and native dependency/toolchain scope before updating policy","native source hash inventory changed: exact independent review required","executable file hash inventory changed: exact independent review required"}
+        if not set(report["violations"]).issubset(expected):
+            raise SystemExit("Unexpected inventory violations; independent scan withheld")
+        out=pathlib.Path(sys.argv[1])
+        out.write_text(json.dumps(report,indent=2,sort_keys=True)+"\n",encoding="utf-8")
+        print("Separate source admission remains HOLD if violations:", len(report["violations"]))
+        PYCODE
+        git rev-parse HEAD > "$evidence/source-commit.txt"
+    - name: Redacted secret scan (history and tracked checkout)
+      shell: bash
+      run: |
+        set -euo pipefail
+        image=ghcr.io/gitleaks/gitleaks@sha256:b109bc5f8f76a38196a3e413704fc5b9e3c32360bce4e4b603bd6f45b3721dbb
+        common=(--rm --platform linux/amd64 --network none --read-only --cap-drop ALL --security-opt no-new-privileges --pids-limit 128 --memory 1g -e HOME=/tmp -e GIT_CONFIG_COUNT=1 -e GIT_CONFIG_KEY_0=safe.directory -e GIT_CONFIG_VALUE_0=/src --tmpfs /tmp:rw,nosuid,nodev,size=128m -v "$GITHUB_WORKSPACE:/src:ro" -w /src)
+        docker run "${common[@]}" "$image" version
+        docker run "${common[@]}" "$image" git --redact=100 --no-banner --exit-code=1 --log-opts='--all HEAD' /src
+        docker run "${common[@]}" "$image" dir --redact=100 --no-banner --exit-code=1 /src
+    - name: Python SAST only (checked-in supported-language rules)
+      shell: bash
+      run: |
+        set -euo pipefail
+        image=semgrep/semgrep@sha256:0c0fe9fef107f51e1f5b14be4214f6763da376af817efef17e30a859671dbdf9
+        common=(--rm --platform linux/amd64 --network none --read-only --cap-drop ALL --security-opt no-new-privileges --pids-limit 256 --memory 2g -e HOME=/tmp -e XDG_CACHE_HOME=/tmp -e SEMGREP_SETTINGS_FILE=/tmp/semgrep.yml -e PYTHONDONTWRITEBYTECODE=1 --tmpfs /tmp:rw,nosuid,nodev,size=256m -v "$GITHUB_WORKSPACE:/src:ro" -w /src --entrypoint semgrep)
+        docker run "${common[@]}" "$image" --version
+        evidence="$RUNNER_TEMP/public-quality-evidence"
+        count=$(python3 -c 'import json,sys; print(len(json.load(open(sys.argv[1]))["python_sast_targets"]))' "$evidence/source-inventory.json")
+        if [ "$count" -eq 0 ]; then
+          python3 -I security/check_coverage.py sast "$evidence/source-inventory.json" - "$evidence/sast-scope.json"
+        else
+          # Keep raw matched source out of logs/artifacts; gate on structured result and exact target paths.
+          scan=$(mktemp "$RUNNER_TEMP/semgrep.XXXXXX")
+          trap 'rm -f "$scan"' EXIT
+          docker run "${common[@]}" "$image" scan --config /src/security/semgrep.yml --strict --error --metrics=off --disable-version-check --disable-nosem --no-git-ignore --include='*.py' --json /src > "$scan"
+          python3 -I security/check_coverage.py sast "$evidence/source-inventory.json" "$scan" "$evidence/sast-scope.json"
+        fi
+    - name: Record scan-only scope
+      run: printf '%s\n' 'Independent source secret/Python scan only; no native SAST
+        or manifest SCA acceptance. Source admission remains separate.' > "$RUNNER_TEMP/public-quality-evidence/scope.txt"
+    - name: Upload public scan evidence
+      if: always()
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+      with:
+        name: rattle-source-scans-${{ github.sha }}
+        path: |-
+          ${{ runner.temp }}/public-quality-evidence/*.json
+          ${{ runner.temp }}/public-quality-evidence/*.txt
+        retention-days: 7
+        if-no-files-found: error

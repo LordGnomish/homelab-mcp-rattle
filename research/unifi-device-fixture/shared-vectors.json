@@ -1,0 +1,1921 @@
+[
+  {
+    "name": "exact_public_default_site_seed",
+    "request": {
+      "tool": "get_device_details",
+      "arguments": {
+        "device_id": "dev-001"
+      },
+      "fixture": {
+        "default_site_id": "site-default-001",
+        "sites": null,
+        "device": {
+          "status": 200,
+          "body": {
+            "id": "dev-001",
+            "name": "example-switch"
+          }
+        }
+      }
+    },
+    "expected": {
+      "calls": [
+        {
+          "method": "GET",
+          "path": "/proxy/network/integration/v1/sites/site-default-001/devices/dev-001"
+        }
+      ],
+      "answer": {
+        "result": {
+          "id": "dev-001",
+          "name": "example-switch"
+        },
+        "omitted": []
+      }
+    }
+  },
+  {
+    "name": "explicit_site_overrides_default",
+    "request": {
+      "tool": "get_device_details",
+      "arguments": {
+        "device_id": "dev-001",
+        "site_id": " site:demo "
+      },
+      "fixture": {
+        "default_site_id": "site-default-001",
+        "sites": null,
+        "device": {
+          "status": 200,
+          "body": {
+            "id": "dev-001",
+            "name": "example-switch"
+          }
+        }
+      }
+    },
+    "expected": {
+      "calls": [
+        {
+          "method": "GET",
+          "path": "/proxy/network/integration/v1/sites/site%3Ademo/devices/dev-001"
+        }
+      ],
+      "answer": {
+        "result": {
+          "id": "dev-001",
+          "name": "example-switch"
+        },
+        "omitted": []
+      }
+    }
+  },
+  {
+    "name": "explicit_percent_encoding",
+    "request": {
+      "tool": "get_device_details",
+      "arguments": {
+        "device_id": "dev:01",
+        "site_id": "Site / #?%"
+      },
+      "fixture": {
+        "default_site_id": "site-default-001",
+        "sites": null,
+        "device": {
+          "status": 200,
+          "body": {
+            "id": "dev-001",
+            "name": "example-switch"
+          }
+        }
+      }
+    },
+    "expected": {
+      "calls": [
+        {
+          "method": "GET",
+          "path": "/proxy/network/integration/v1/sites/Site%20%2F%20%23%3F%25/devices/dev%3A01"
+        }
+      ],
+      "answer": {
+        "result": {
+          "id": "dev-001",
+          "name": "example-switch"
+        },
+        "omitted": []
+      }
+    }
+  },
+  {
+    "name": "explicit_utf8_percent_encoding",
+    "request": {
+      "tool": "get_device_details",
+      "arguments": {
+        "device_id": "dev-001",
+        "site_id": "Ü site"
+      },
+      "fixture": {
+        "default_site_id": "site-default-001",
+        "sites": null,
+        "device": {
+          "status": 200,
+          "body": {
+            "id": "dev-001",
+            "name": "example-switch"
+          }
+        }
+      }
+    },
+    "expected": {
+      "calls": [
+        {
+          "method": "GET",
+          "path": "/proxy/network/integration/v1/sites/%C3%9C%20site/devices/dev-001"
+        }
+      ],
+      "answer": {
+        "result": {
+          "id": "dev-001",
+          "name": "example-switch"
+        },
+        "omitted": []
+      }
+    }
+  },
+  {
+    "name": "whitespace_trim_device_and_site",
+    "request": {
+      "tool": "get_device_details",
+      "arguments": {
+        "device_id": "　dev-001 ",
+        "site_id": "　site-2 "
+      },
+      "fixture": {
+        "default_site_id": "site-default-001",
+        "sites": null,
+        "device": {
+          "status": 200,
+          "body": {
+            "id": "dev-001",
+            "name": "example-switch"
+          }
+        }
+      }
+    },
+    "expected": {
+      "calls": [
+        {
+          "method": "GET",
+          "path": "/proxy/network/integration/v1/sites/site-2/devices/dev-001"
+        }
+      ],
+      "answer": {
+        "result": {
+          "id": "dev-001",
+          "name": "example-switch"
+        },
+        "omitted": []
+      }
+    }
+  },
+  {
+    "name": "blank_explicit_uses_default",
+    "request": {
+      "tool": "get_device_details",
+      "arguments": {
+        "device_id": "dev-001",
+        "site_id": "  "
+      },
+      "fixture": {
+        "default_site_id": "site-default-001",
+        "sites": null,
+        "device": {
+          "status": 200,
+          "body": {
+            "id": "dev-001",
+            "name": "example-switch"
+          }
+        }
+      }
+    },
+    "expected": {
+      "calls": [
+        {
+          "method": "GET",
+          "path": "/proxy/network/integration/v1/sites/site-default-001/devices/dev-001"
+        }
+      ],
+      "answer": {
+        "result": {
+          "id": "dev-001",
+          "name": "example-switch"
+        },
+        "omitted": []
+      }
+    }
+  },
+  {
+    "name": "null_site_console_ignored",
+    "request": {
+      "tool": "get_device_details",
+      "arguments": {
+        "device_id": "dev-001",
+        "site_id": null,
+        "console_id": "ignored-console"
+      },
+      "fixture": {
+        "default_site_id": "site-default-001",
+        "sites": null,
+        "device": {
+          "status": 200,
+          "body": {
+            "id": "dev-001",
+            "name": "example-switch"
+          }
+        }
+      }
+    },
+    "expected": {
+      "calls": [
+        {
+          "method": "GET",
+          "path": "/proxy/network/integration/v1/sites/site-default-001/devices/dev-001"
+        }
+      ],
+      "answer": {
+        "result": {
+          "id": "dev-001",
+          "name": "example-switch"
+        },
+        "omitted": []
+      }
+    }
+  },
+  {
+    "name": "default_site_not_trimmed_source",
+    "request": {
+      "tool": "get_device_details",
+      "arguments": {
+        "device_id": "dev-001"
+      },
+      "fixture": {
+        "default_site_id": " site-default ",
+        "sites": null,
+        "device": {
+          "status": 200,
+          "body": {
+            "id": "dev-001",
+            "name": "example-switch"
+          }
+        }
+      }
+    },
+    "expected": {
+      "calls": [
+        {
+          "method": "GET",
+          "path": "/proxy/network/integration/v1/sites/%20site-default%20/devices/dev-001"
+        }
+      ],
+      "answer": {
+        "result": {
+          "id": "dev-001",
+          "name": "example-switch"
+        },
+        "omitted": []
+      }
+    }
+  },
+  {
+    "name": "discovery_first_site_only",
+    "request": {
+      "tool": "get_device_details",
+      "arguments": {
+        "device_id": "dev-001"
+      },
+      "fixture": {
+        "default_site_id": null,
+        "sites": {
+          "status": 200,
+          "body": {
+            "data": [
+              {
+                "id": "first-site",
+                "name": "Fictional A"
+              },
+              {
+                "id": "second-site"
+              }
+            ]
+          }
+        },
+        "device": {
+          "status": 200,
+          "body": {
+            "id": "dev-001",
+            "name": "example-switch"
+          }
+        }
+      }
+    },
+    "expected": {
+      "calls": [
+        {
+          "method": "GET",
+          "path": "/proxy/network/integration/v1/sites"
+        },
+        {
+          "method": "GET",
+          "path": "/proxy/network/integration/v1/sites/first-site/devices/dev-001"
+        }
+      ],
+      "answer": {
+        "result": {
+          "id": "dev-001",
+          "name": "example-switch"
+        },
+        "omitted": []
+      }
+    }
+  },
+  {
+    "name": "explicit_site_skips_discovery",
+    "request": {
+      "tool": "get_device_details",
+      "arguments": {
+        "device_id": "dev-001",
+        "site_id": "override"
+      },
+      "fixture": {
+        "default_site_id": null,
+        "sites": {
+          "status": 503,
+          "body": {}
+        },
+        "device": {
+          "status": 200,
+          "body": {
+            "id": "dev-001",
+            "name": "example-switch"
+          }
+        }
+      }
+    },
+    "expected": {
+      "calls": [
+        {
+          "method": "GET",
+          "path": "/proxy/network/integration/v1/sites/override/devices/dev-001"
+        }
+      ],
+      "answer": {
+        "result": {
+          "id": "dev-001",
+          "name": "example-switch"
+        },
+        "omitted": []
+      }
+    }
+  },
+  {
+    "name": "empty_sites",
+    "request": {
+      "tool": "get_device_details",
+      "arguments": {
+        "device_id": "dev-001"
+      },
+      "fixture": {
+        "default_site_id": null,
+        "sites": {
+          "status": 200,
+          "body": {
+            "data": []
+          }
+        },
+        "device": {
+          "status": 200,
+          "body": {
+            "id": "dev-001",
+            "name": "example-switch"
+          }
+        }
+      }
+    },
+    "expected": {
+      "calls": [
+        {
+          "method": "GET",
+          "path": "/proxy/network/integration/v1/sites"
+        }
+      ],
+      "answer": {
+        "error": "not_found"
+      }
+    }
+  },
+  {
+    "name": "missing_sites_data",
+    "request": {
+      "tool": "get_device_details",
+      "arguments": {
+        "device_id": "dev-001"
+      },
+      "fixture": {
+        "default_site_id": null,
+        "sites": {
+          "status": 200,
+          "body": {}
+        },
+        "device": {
+          "status": 200,
+          "body": {
+            "id": "dev-001",
+            "name": "example-switch"
+          }
+        }
+      }
+    },
+    "expected": {
+      "calls": [
+        {
+          "method": "GET",
+          "path": "/proxy/network/integration/v1/sites"
+        }
+      ],
+      "answer": {
+        "error": "not_found"
+      }
+    }
+  },
+  {
+    "name": "wrong_sites_data",
+    "request": {
+      "tool": "get_device_details",
+      "arguments": {
+        "device_id": "dev-001"
+      },
+      "fixture": {
+        "default_site_id": null,
+        "sites": {
+          "status": 200,
+          "body": {
+            "data": {}
+          }
+        },
+        "device": {
+          "status": 200,
+          "body": {
+            "id": "dev-001",
+            "name": "example-switch"
+          }
+        }
+      }
+    },
+    "expected": {
+      "calls": [
+        {
+          "method": "GET",
+          "path": "/proxy/network/integration/v1/sites"
+        }
+      ],
+      "answer": {
+        "error": "not_found"
+      }
+    }
+  },
+  {
+    "name": "first_missing_id_not_second",
+    "request": {
+      "tool": "get_device_details",
+      "arguments": {
+        "device_id": "dev-001"
+      },
+      "fixture": {
+        "default_site_id": null,
+        "sites": {
+          "status": 200,
+          "body": {
+            "data": [
+              {},
+              {
+                "id": "later"
+              }
+            ]
+          }
+        },
+        "device": {
+          "status": 200,
+          "body": {
+            "id": "dev-001",
+            "name": "example-switch"
+          }
+        }
+      }
+    },
+    "expected": {
+      "calls": [
+        {
+          "method": "GET",
+          "path": "/proxy/network/integration/v1/sites"
+        }
+      ],
+      "answer": {
+        "error": "not_found"
+      }
+    }
+  },
+  {
+    "name": "first_nontext_id",
+    "request": {
+      "tool": "get_device_details",
+      "arguments": {
+        "device_id": "dev-001"
+      },
+      "fixture": {
+        "default_site_id": null,
+        "sites": {
+          "status": 200,
+          "body": {
+            "data": [
+              {
+                "id": 1
+              }
+            ]
+          }
+        },
+        "device": {
+          "status": 200,
+          "body": {
+            "id": "dev-001",
+            "name": "example-switch"
+          }
+        }
+      }
+    },
+    "expected": {
+      "calls": [
+        {
+          "method": "GET",
+          "path": "/proxy/network/integration/v1/sites"
+        }
+      ],
+      "answer": {
+        "error": "not_found"
+      }
+    }
+  },
+  {
+    "name": "site_gateway_200_meta_error",
+    "request": {
+      "tool": "get_device_details",
+      "arguments": {
+        "device_id": "dev-001"
+      },
+      "fixture": {
+        "default_site_id": null,
+        "sites": {
+          "status": 200,
+          "body": {
+            "meta": {
+              "rc": "error",
+              "msg": "fictional-ignored"
+            },
+            "data": [
+              {
+                "id": "site"
+              }
+            ]
+          }
+        },
+        "device": {
+          "status": 200,
+          "body": {
+            "id": "dev-001",
+            "name": "example-switch"
+          }
+        }
+      }
+    },
+    "expected": {
+      "calls": [
+        {
+          "method": "GET",
+          "path": "/proxy/network/integration/v1/sites"
+        }
+      ],
+      "answer": {
+        "error": "upstream"
+      }
+    }
+  },
+  {
+    "name": "site_http_error",
+    "request": {
+      "tool": "get_device_details",
+      "arguments": {
+        "device_id": "dev-001"
+      },
+      "fixture": {
+        "default_site_id": null,
+        "sites": {
+          "status": 503,
+          "body": {}
+        },
+        "device": {
+          "status": 200,
+          "body": {
+            "id": "dev-001",
+            "name": "example-switch"
+          }
+        }
+      }
+    },
+    "expected": {
+      "calls": [
+        {
+          "method": "GET",
+          "path": "/proxy/network/integration/v1/sites"
+        }
+      ],
+      "answer": {
+        "error": "upstream"
+      }
+    }
+  },
+  {
+    "name": "device_gateway_200_meta_error",
+    "request": {
+      "tool": "get_device_details",
+      "arguments": {
+        "device_id": "dev-001"
+      },
+      "fixture": {
+        "default_site_id": "site-default-001",
+        "sites": null,
+        "device": {
+          "status": 200,
+          "body": {
+            "meta": {
+              "rc": "error",
+              "msg": "fictional-ignored"
+            },
+            "id": "dev-001"
+          }
+        }
+      }
+    },
+    "expected": {
+      "calls": [
+        {
+          "method": "GET",
+          "path": "/proxy/network/integration/v1/sites/site-default-001/devices/dev-001"
+        }
+      ],
+      "answer": {
+        "error": "upstream"
+      }
+    }
+  },
+  {
+    "name": "device_http_404",
+    "request": {
+      "tool": "get_device_details",
+      "arguments": {
+        "device_id": "dev-001"
+      },
+      "fixture": {
+        "default_site_id": "site-default-001",
+        "sites": null,
+        "device": {
+          "status": 404,
+          "body": {
+            "message": "fixture ignored"
+          }
+        }
+      }
+    },
+    "expected": {
+      "calls": [
+        {
+          "method": "GET",
+          "path": "/proxy/network/integration/v1/sites/site-default-001/devices/dev-001"
+        }
+      ],
+      "answer": {
+        "error": "upstream"
+      }
+    }
+  },
+  {
+    "name": "nested_source_allowlist_and_omissions",
+    "request": {
+      "tool": "get_device_details",
+      "arguments": {
+        "device_id": "dev-001"
+      },
+      "fixture": {
+        "default_site_id": "site-default-001",
+        "sites": null,
+        "device": {
+          "status": 200,
+          "body": {
+            "id": "dev-001",
+            "name": "example-switch",
+            "model": "fictional-model",
+            "macAddress": "02:00:00:00:00:01",
+            "ipAddress": "192.0.2.10",
+            "state": "ONLINE",
+            "firmwareVersion": "fixture-1",
+            "firmwareUpdatable": false,
+            "supported": true,
+            "adoptedAt": "2026-01-01T00:00:00Z",
+            "provisionedAt": null,
+            "configurationId": "configuration-1",
+            "features": {
+              "accessPoint": true,
+              "switching": {
+                "lags": [
+                  {
+                    "id": "lag-1",
+                    "portIdxs": [
+                      1,
+                      2
+                    ],
+                    "metadata": {
+                      "origin": "USER_DEFINED",
+                      "source": "fixture",
+                      "token": "fictional-hidden"
+                    },
+                    "password": "fictional-hidden"
+                  }
+                ],
+                "unlisted": "fictional-hidden"
+              },
+              "unknownFeature": "fictional-hidden"
+            },
+            "interfaces": {
+              "ports": [
+                {
+                  "idx": 0,
+                  "state": "UP",
+                  "connector": "RJ45",
+                  "speedMbps": 0,
+                  "maxSpeedMbps": 1000,
+                  "poe": {
+                    "enabled": false,
+                    "state": "OFF",
+                    "standard": "fixture",
+                    "type": "fixture",
+                    "secret": "fictional-hidden"
+                  },
+                  "secret": "fictional-hidden"
+                }
+              ],
+              "radios": [
+                {
+                  "frequencyGHz": 5,
+                  "channel": 0,
+                  "channelWidthMHz": 80,
+                  "wlanStandard": "fixture",
+                  "txPowerMode": "fixture",
+                  "token": "fictional-hidden"
+                }
+              ],
+              "unknownInterface": "fictional-hidden"
+            },
+            "uplink": {
+              "deviceId": "uplink-fictional",
+              "other": "fictional-hidden"
+            },
+            "privateKey": "fictional-hidden",
+            "unknown": "fictional-hidden"
+          }
+        }
+      }
+    },
+    "expected": {
+      "calls": [
+        {
+          "method": "GET",
+          "path": "/proxy/network/integration/v1/sites/site-default-001/devices/dev-001"
+        }
+      ],
+      "answer": {
+        "result": {
+          "id": "dev-001",
+          "name": "example-switch",
+          "model": "fictional-model",
+          "macAddress": "02:00:00:00:00:01",
+          "ipAddress": "192.0.2.10",
+          "state": "ONLINE",
+          "firmwareVersion": "fixture-1",
+          "firmwareUpdatable": false,
+          "supported": true,
+          "adoptedAt": "2026-01-01T00:00:00Z",
+          "provisionedAt": null,
+          "configurationId": "configuration-1",
+          "features": {
+            "accessPoint": true,
+            "switching": {
+              "lags": [
+                {
+                  "id": "lag-1",
+                  "portIdxs": [
+                    1,
+                    2
+                  ],
+                  "metadata": {
+                    "origin": "USER_DEFINED",
+                    "source": "fixture"
+                  }
+                }
+              ]
+            }
+          },
+          "interfaces": {
+            "ports": [
+              {
+                "idx": 0,
+                "state": "UP",
+                "connector": "RJ45",
+                "speedMbps": 0,
+                "maxSpeedMbps": 1000,
+                "poe": {
+                  "enabled": false,
+                  "state": "OFF",
+                  "standard": "fixture",
+                  "type": "fixture"
+                }
+              }
+            ],
+            "radios": [
+              {
+                "frequencyGHz": 5,
+                "channel": 0,
+                "channelWidthMHz": 80,
+                "wlanStandard": "fixture",
+                "txPowerMode": "fixture"
+              }
+            ]
+          },
+          "uplink": {
+            "deviceId": "uplink-fictional"
+          }
+        },
+        "omitted": [
+          "features.switching.lags[].metadata.token",
+          "features.switching.lags[].password",
+          "features.switching.unlisted",
+          "features.unknownFeature",
+          "interfaces.ports[].poe.secret",
+          "interfaces.ports[].secret",
+          "interfaces.radios[].token",
+          "interfaces.unknownInterface",
+          "privateKey",
+          "unknown",
+          "uplink.other"
+        ]
+      }
+    }
+  },
+  {
+    "name": "paged_projection_and_omissions",
+    "request": {
+      "tool": "get_device_details",
+      "arguments": {
+        "device_id": "dev-001"
+      },
+      "fixture": {
+        "default_site_id": "site-default-001",
+        "sites": null,
+        "device": {
+          "status": 200,
+          "body": {
+            "data": [
+              {
+                "id": "dev-001",
+                "name": "example-switch",
+                "model": "fictional-model",
+                "macAddress": "02:00:00:00:00:01",
+                "ipAddress": "192.0.2.10",
+                "state": "ONLINE",
+                "firmwareVersion": "fixture-1",
+                "firmwareUpdatable": false,
+                "supported": true,
+                "adoptedAt": "2026-01-01T00:00:00Z",
+                "provisionedAt": null,
+                "configurationId": "configuration-1",
+                "features": {
+                  "accessPoint": true,
+                  "switching": {
+                    "lags": [
+                      {
+                        "id": "lag-1",
+                        "portIdxs": [
+                          1,
+                          2
+                        ],
+                        "metadata": {
+                          "origin": "USER_DEFINED",
+                          "source": "fixture",
+                          "token": "fictional-hidden"
+                        },
+                        "password": "fictional-hidden"
+                      }
+                    ],
+                    "unlisted": "fictional-hidden"
+                  },
+                  "unknownFeature": "fictional-hidden"
+                },
+                "interfaces": {
+                  "ports": [
+                    {
+                      "idx": 0,
+                      "state": "UP",
+                      "connector": "RJ45",
+                      "speedMbps": 0,
+                      "maxSpeedMbps": 1000,
+                      "poe": {
+                        "enabled": false,
+                        "state": "OFF",
+                        "standard": "fixture",
+                        "type": "fixture",
+                        "secret": "fictional-hidden"
+                      },
+                      "secret": "fictional-hidden"
+                    }
+                  ],
+                  "radios": [
+                    {
+                      "frequencyGHz": 5,
+                      "channel": 0,
+                      "channelWidthMHz": 80,
+                      "wlanStandard": "fixture",
+                      "txPowerMode": "fixture",
+                      "token": "fictional-hidden"
+                    }
+                  ],
+                  "unknownInterface": "fictional-hidden"
+                },
+                "uplink": {
+                  "deviceId": "uplink-fictional",
+                  "other": "fictional-hidden"
+                },
+                "privateKey": "fictional-hidden",
+                "unknown": "fictional-hidden"
+              },
+              {
+                "id": "other-fixture",
+                "extra": 0
+              }
+            ],
+            "count": 2,
+            "offset": 0,
+            "limit": 20,
+            "totalCount": 2,
+            "extra": "fictional-hidden"
+          }
+        }
+      }
+    },
+    "expected": {
+      "calls": [
+        {
+          "method": "GET",
+          "path": "/proxy/network/integration/v1/sites/site-default-001/devices/dev-001"
+        }
+      ],
+      "answer": {
+        "result": {
+          "data": [
+            {
+              "id": "dev-001",
+              "name": "example-switch",
+              "model": "fictional-model",
+              "macAddress": "02:00:00:00:00:01",
+              "ipAddress": "192.0.2.10",
+              "state": "ONLINE",
+              "firmwareVersion": "fixture-1",
+              "firmwareUpdatable": false,
+              "supported": true,
+              "adoptedAt": "2026-01-01T00:00:00Z",
+              "provisionedAt": null,
+              "configurationId": "configuration-1",
+              "features": {
+                "accessPoint": true,
+                "switching": {
+                  "lags": [
+                    {
+                      "id": "lag-1",
+                      "portIdxs": [
+                        1,
+                        2
+                      ],
+                      "metadata": {
+                        "origin": "USER_DEFINED",
+                        "source": "fixture"
+                      }
+                    }
+                  ]
+                }
+              },
+              "interfaces": {
+                "ports": [
+                  {
+                    "idx": 0,
+                    "state": "UP",
+                    "connector": "RJ45",
+                    "speedMbps": 0,
+                    "maxSpeedMbps": 1000,
+                    "poe": {
+                      "enabled": false,
+                      "state": "OFF",
+                      "standard": "fixture",
+                      "type": "fixture"
+                    }
+                  }
+                ],
+                "radios": [
+                  {
+                    "frequencyGHz": 5,
+                    "channel": 0,
+                    "channelWidthMHz": 80,
+                    "wlanStandard": "fixture",
+                    "txPowerMode": "fixture"
+                  }
+                ]
+              },
+              "uplink": {
+                "deviceId": "uplink-fictional"
+              }
+            },
+            {
+              "id": "other-fixture"
+            }
+          ],
+          "count": 2,
+          "offset": 0,
+          "limit": 20,
+          "totalCount": 2
+        },
+        "omitted": [
+          "data[].extra",
+          "data[].features.switching.lags[].metadata.token",
+          "data[].features.switching.lags[].password",
+          "data[].features.switching.unlisted",
+          "data[].features.unknownFeature",
+          "data[].interfaces.ports[].poe.secret",
+          "data[].interfaces.ports[].secret",
+          "data[].interfaces.radios[].token",
+          "data[].interfaces.unknownInterface",
+          "data[].privateKey",
+          "data[].unknown",
+          "data[].uplink.other",
+          "extra"
+        ]
+      }
+    }
+  },
+  {
+    "name": "bare_list_projection",
+    "request": {
+      "tool": "get_device_details",
+      "arguments": {
+        "device_id": "dev-001"
+      },
+      "fixture": {
+        "default_site_id": "site-default-001",
+        "sites": null,
+        "device": {
+          "status": 200,
+          "body": [
+            {
+              "id": "a",
+              "extra": 0
+            },
+            {
+              "id": "b",
+              "extra": 1
+            }
+          ]
+        }
+      }
+    },
+    "expected": {
+      "calls": [
+        {
+          "method": "GET",
+          "path": "/proxy/network/integration/v1/sites/site-default-001/devices/dev-001"
+        }
+      ],
+      "answer": {
+        "result": [
+          {
+            "id": "a"
+          },
+          {
+            "id": "b"
+          }
+        ],
+        "omitted": [
+          "[].extra"
+        ]
+      }
+    }
+  },
+  {
+    "name": "valid_empty_list",
+    "request": {
+      "tool": "get_device_details",
+      "arguments": {
+        "device_id": "dev-001"
+      },
+      "fixture": {
+        "default_site_id": "site-default-001",
+        "sites": null,
+        "device": {
+          "status": 200,
+          "body": []
+        }
+      }
+    },
+    "expected": {
+      "calls": [
+        {
+          "method": "GET",
+          "path": "/proxy/network/integration/v1/sites/site-default-001/devices/dev-001"
+        }
+      ],
+      "answer": {
+        "result": [],
+        "omitted": []
+      }
+    }
+  },
+  {
+    "name": "valid_empty_page",
+    "request": {
+      "tool": "get_device_details",
+      "arguments": {
+        "device_id": "dev-001"
+      },
+      "fixture": {
+        "default_site_id": "site-default-001",
+        "sites": null,
+        "device": {
+          "status": 200,
+          "body": {
+            "data": [],
+            "count": 0
+          }
+        }
+      }
+    },
+    "expected": {
+      "calls": [
+        {
+          "method": "GET",
+          "path": "/proxy/network/integration/v1/sites/site-default-001/devices/dev-001"
+        }
+      ],
+      "answer": {
+        "result": {
+          "data": [],
+          "count": 0
+        },
+        "omitted": []
+      }
+    }
+  },
+  {
+    "name": "all_unknown_is_error",
+    "request": {
+      "tool": "get_device_details",
+      "arguments": {
+        "device_id": "dev-001"
+      },
+      "fixture": {
+        "default_site_id": "site-default-001",
+        "sites": null,
+        "device": {
+          "status": 200,
+          "body": {
+            "unknown": "fictional-hidden"
+          }
+        }
+      }
+    },
+    "expected": {
+      "calls": [
+        {
+          "method": "GET",
+          "path": "/proxy/network/integration/v1/sites/site-default-001/devices/dev-001"
+        }
+      ],
+      "answer": {
+        "error": "upstream"
+      }
+    }
+  },
+  {
+    "name": "known_zero_false_null_and_empty",
+    "request": {
+      "tool": "get_device_details",
+      "arguments": {
+        "device_id": "dev-001"
+      },
+      "fixture": {
+        "default_site_id": "site-default-001",
+        "sites": null,
+        "device": {
+          "status": 200,
+          "body": {
+            "name": "",
+            "firmwareUpdatable": false,
+            "supported": null,
+            "interfaces": {
+              "ports": []
+            },
+            "model": null
+          }
+        }
+      }
+    },
+    "expected": {
+      "calls": [
+        {
+          "method": "GET",
+          "path": "/proxy/network/integration/v1/sites/site-default-001/devices/dev-001"
+        }
+      ],
+      "answer": {
+        "result": {
+          "name": "",
+          "firmwareUpdatable": false,
+          "supported": null,
+          "interfaces": {
+            "ports": []
+          },
+          "model": null
+        },
+        "omitted": []
+      }
+    }
+  },
+  {
+    "name": "nested_nonempty_leaf_omission",
+    "request": {
+      "tool": "get_device_details",
+      "arguments": {
+        "device_id": "dev-001"
+      },
+      "fixture": {
+        "default_site_id": "site-default-001",
+        "sites": null,
+        "device": {
+          "status": 200,
+          "body": {
+            "id": "dev-001",
+            "name": {
+              "unexpected": "fictional-hidden"
+            },
+            "uplink": {
+              "deviceId": {
+                "nested": "fictional-hidden"
+              }
+            },
+            "features": {
+              "accessPoint": {
+                "secret": "fictional-hidden"
+              }
+            }
+          }
+        }
+      }
+    },
+    "expected": {
+      "calls": [
+        {
+          "method": "GET",
+          "path": "/proxy/network/integration/v1/sites/site-default-001/devices/dev-001"
+        }
+      ],
+      "answer": {
+        "result": {
+          "id": "dev-001",
+          "uplink": {},
+          "features": {}
+        },
+        "omitted": [
+          "features.accessPoint",
+          "name",
+          "uplink.deviceId"
+        ]
+      }
+    }
+  },
+  {
+    "name": "url_value_fence",
+    "request": {
+      "tool": "get_device_details",
+      "arguments": {
+        "device_id": "dev-001"
+      },
+      "fixture": {
+        "default_site_id": "site-default-001",
+        "sites": null,
+        "device": {
+          "status": 200,
+          "body": {
+            "id": "dev-001",
+            "name": "https://example.invalid/?password=fixture"
+          }
+        }
+      }
+    },
+    "expected": {
+      "calls": [
+        {
+          "method": "GET",
+          "path": "/proxy/network/integration/v1/sites/site-default-001/devices/dev-001"
+        }
+      ],
+      "answer": {
+        "error": "fixture_scope"
+      }
+    }
+  },
+  {
+    "name": "raw_traversal",
+    "request": {
+      "tool": "get_device_details",
+      "arguments": {
+        "device_id": "../evil"
+      },
+      "fixture": {
+        "default_site_id": "site-default-001",
+        "sites": null,
+        "device": {
+          "status": 200,
+          "body": {
+            "id": "dev-001",
+            "name": "example-switch"
+          }
+        }
+      }
+    },
+    "expected": {
+      "calls": [],
+      "answer": {
+        "error": "validation"
+      }
+    }
+  },
+  {
+    "name": "slash",
+    "request": {
+      "tool": "get_device_details",
+      "arguments": {
+        "device_id": "x/y"
+      },
+      "fixture": {
+        "default_site_id": "site-default-001",
+        "sites": null,
+        "device": {
+          "status": 200,
+          "body": {
+            "id": "dev-001",
+            "name": "example-switch"
+          }
+        }
+      }
+    },
+    "expected": {
+      "calls": [],
+      "answer": {
+        "error": "validation"
+      }
+    }
+  },
+  {
+    "name": "backslash",
+    "request": {
+      "tool": "get_device_details",
+      "arguments": {
+        "device_id": "x\\y"
+      },
+      "fixture": {
+        "default_site_id": "site-default-001",
+        "sites": null,
+        "device": {
+          "status": 200,
+          "body": {
+            "id": "dev-001",
+            "name": "example-switch"
+          }
+        }
+      }
+    },
+    "expected": {
+      "calls": [],
+      "answer": {
+        "error": "validation"
+      }
+    }
+  },
+  {
+    "name": "double_dot",
+    "request": {
+      "tool": "get_device_details",
+      "arguments": {
+        "device_id": "a..b"
+      },
+      "fixture": {
+        "default_site_id": "site-default-001",
+        "sites": null,
+        "device": {
+          "status": 200,
+          "body": {
+            "id": "dev-001",
+            "name": "example-switch"
+          }
+        }
+      }
+    },
+    "expected": {
+      "calls": [],
+      "answer": {
+        "error": "validation"
+      }
+    }
+  },
+  {
+    "name": "percent_escape",
+    "request": {
+      "tool": "get_device_details",
+      "arguments": {
+        "device_id": "dev%2F0"
+      },
+      "fixture": {
+        "default_site_id": "site-default-001",
+        "sites": null,
+        "device": {
+          "status": 200,
+          "body": {
+            "id": "dev-001",
+            "name": "example-switch"
+          }
+        }
+      }
+    },
+    "expected": {
+      "calls": [],
+      "answer": {
+        "error": "validation"
+      }
+    }
+  },
+  {
+    "name": "empty_id",
+    "request": {
+      "tool": "get_device_details",
+      "arguments": {
+        "device_id": ""
+      },
+      "fixture": {
+        "default_site_id": "site-default-001",
+        "sites": null,
+        "device": {
+          "status": 200,
+          "body": {
+            "id": "dev-001",
+            "name": "example-switch"
+          }
+        }
+      }
+    },
+    "expected": {
+      "calls": [],
+      "answer": {
+        "error": "validation"
+      }
+    }
+  },
+  {
+    "name": "long_id",
+    "request": {
+      "tool": "get_device_details",
+      "arguments": {
+        "device_id": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+      },
+      "fixture": {
+        "default_site_id": "site-default-001",
+        "sites": null,
+        "device": {
+          "status": 200,
+          "body": {
+            "id": "dev-001",
+            "name": "example-switch"
+          }
+        }
+      }
+    },
+    "expected": {
+      "calls": [],
+      "answer": {
+        "error": "validation"
+      }
+    }
+  },
+  {
+    "name": "control_id",
+    "request": {
+      "tool": "get_device_details",
+      "arguments": {
+        "device_id": "x\u0000"
+      },
+      "fixture": {
+        "default_site_id": "site-default-001",
+        "sites": null,
+        "device": {
+          "status": 200,
+          "body": {
+            "id": "dev-001",
+            "name": "example-switch"
+          }
+        }
+      }
+    },
+    "expected": {
+      "calls": [],
+      "answer": {
+        "error": "validation"
+      }
+    }
+  },
+  {
+    "name": "unicode_id",
+    "request": {
+      "tool": "get_device_details",
+      "arguments": {
+        "device_id": "ü"
+      },
+      "fixture": {
+        "default_site_id": "site-default-001",
+        "sites": null,
+        "device": {
+          "status": 200,
+          "body": {
+            "id": "dev-001",
+            "name": "example-switch"
+          }
+        }
+      }
+    },
+    "expected": {
+      "calls": [],
+      "answer": {
+        "error": "validation"
+      }
+    }
+  },
+  {
+    "name": "question_id",
+    "request": {
+      "tool": "get_device_details",
+      "arguments": {
+        "device_id": "a?b"
+      },
+      "fixture": {
+        "default_site_id": "site-default-001",
+        "sites": null,
+        "device": {
+          "status": 200,
+          "body": {
+            "id": "dev-001",
+            "name": "example-switch"
+          }
+        }
+      }
+    },
+    "expected": {
+      "calls": [],
+      "answer": {
+        "error": "validation"
+      }
+    }
+  },
+  {
+    "name": "max_device_id",
+    "request": {
+      "tool": "get_device_details",
+      "arguments": {
+        "device_id": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+      },
+      "fixture": {
+        "default_site_id": "site-default-001",
+        "sites": null,
+        "device": {
+          "status": 200,
+          "body": {
+            "id": "dev-001",
+            "name": "example-switch"
+          }
+        }
+      }
+    },
+    "expected": {
+      "calls": [
+        {
+          "method": "GET",
+          "path": "/proxy/network/integration/v1/sites/site-default-001/devices/xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+        }
+      ],
+      "answer": {
+        "result": {
+          "id": "dev-001",
+          "name": "example-switch"
+        },
+        "omitted": []
+      }
+    }
+  },
+  {
+    "name": "wrong_type_id",
+    "request": {
+      "tool": "get_device_details",
+      "arguments": {
+        "device_id": 0
+      },
+      "fixture": {
+        "default_site_id": "site-default-001",
+        "sites": null,
+        "device": {
+          "status": 200,
+          "body": {
+            "id": "dev-001",
+            "name": "example-switch"
+          }
+        }
+      }
+    },
+    "expected": {
+      "calls": [],
+      "answer": {
+        "error": "validation"
+      }
+    }
+  },
+  {
+    "name": "missing_id",
+    "request": {
+      "tool": "get_device_details",
+      "arguments": {},
+      "fixture": {
+        "default_site_id": "site-default-001",
+        "sites": null,
+        "device": {
+          "status": 200,
+          "body": {
+            "id": "dev-001",
+            "name": "example-switch"
+          }
+        }
+      }
+    },
+    "expected": {
+      "calls": [],
+      "answer": {
+        "error": "validation"
+      }
+    }
+  },
+  {
+    "name": "unknown_arg",
+    "request": {
+      "tool": "get_device_details",
+      "arguments": {
+        "device_id": "dev-001",
+        "write": true
+      },
+      "fixture": {
+        "default_site_id": "site-default-001",
+        "sites": null,
+        "device": {
+          "status": 200,
+          "body": {
+            "id": "dev-001",
+            "name": "example-switch"
+          }
+        }
+      }
+    },
+    "expected": {
+      "calls": [],
+      "answer": {
+        "error": "validation"
+      }
+    }
+  },
+  {
+    "name": "wrong_type_site",
+    "request": {
+      "tool": "get_device_details",
+      "arguments": {
+        "device_id": "dev-001",
+        "site_id": 1
+      },
+      "fixture": {
+        "default_site_id": "site-default-001",
+        "sites": null,
+        "device": {
+          "status": 200,
+          "body": {
+            "id": "dev-001",
+            "name": "example-switch"
+          }
+        }
+      }
+    },
+    "expected": {
+      "calls": [],
+      "answer": {
+        "error": "validation"
+      }
+    }
+  },
+  {
+    "name": "wrong_type_console",
+    "request": {
+      "tool": "get_device_details",
+      "arguments": {
+        "device_id": "dev-001",
+        "console_id": false
+      },
+      "fixture": {
+        "default_site_id": "site-default-001",
+        "sites": null,
+        "device": {
+          "status": 200,
+          "body": {
+            "id": "dev-001",
+            "name": "example-switch"
+          }
+        }
+      }
+    },
+    "expected": {
+      "calls": [],
+      "answer": {
+        "error": "validation"
+      }
+    }
+  },
+  {
+    "name": "wrong_tool",
+    "request": {
+      "tool": "update_switch_port",
+      "arguments": {
+        "device_id": "dev-001"
+      },
+      "fixture": {
+        "default_site_id": "site-default-001",
+        "sites": null,
+        "device": {
+          "status": 200,
+          "body": {
+            "id": "dev-001",
+            "name": "example-switch"
+          }
+        }
+      }
+    },
+    "expected": {
+      "calls": [],
+      "answer": {
+        "error": "validation"
+      }
+    }
+  },
+  {
+    "name": "site_dot_segment_fixture_fence",
+    "request": {
+      "tool": "get_device_details",
+      "arguments": {
+        "device_id": "dev-001",
+        "site_id": ".."
+      },
+      "fixture": {
+        "default_site_id": "site-default-001",
+        "sites": null,
+        "device": {
+          "status": 200,
+          "body": {
+            "id": "dev-001",
+            "name": "example-switch"
+          }
+        }
+      }
+    },
+    "expected": {
+      "calls": [],
+      "answer": {
+        "error": "fixture_scope"
+      }
+    }
+  },
+  {
+    "name": "site_control_fixture_fence",
+    "request": {
+      "tool": "get_device_details",
+      "arguments": {
+        "device_id": "dev-001",
+        "site_id": "a\u0001b"
+      },
+      "fixture": {
+        "default_site_id": "site-default-001",
+        "sites": null,
+        "device": {
+          "status": 200,
+          "body": {
+            "id": "dev-001",
+            "name": "example-switch"
+          }
+        }
+      }
+    },
+    "expected": {
+      "calls": [],
+      "answer": {
+        "error": "fixture_scope"
+      }
+    }
+  },
+  {
+    "name": "site_length_fixture_fence",
+    "request": {
+      "tool": "get_device_details",
+      "arguments": {
+        "device_id": "dev-001",
+        "site_id": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+      },
+      "fixture": {
+        "default_site_id": "site-default-001",
+        "sites": null,
+        "device": {
+          "status": 200,
+          "body": {
+            "id": "dev-001",
+            "name": "example-switch"
+          }
+        }
+      }
+    },
+    "expected": {
+      "calls": [],
+      "answer": {
+        "error": "fixture_scope"
+      }
+    }
+  },
+  {
+    "name": "discovered_empty_id_fixture_fence",
+    "request": {
+      "tool": "get_device_details",
+      "arguments": {
+        "device_id": "dev-001"
+      },
+      "fixture": {
+        "default_site_id": null,
+        "sites": {
+          "status": 200,
+          "body": {
+            "data": [
+              {
+                "id": ""
+              }
+            ]
+          }
+        },
+        "device": {
+          "status": 200,
+          "body": {
+            "id": "dev-001",
+            "name": "example-switch"
+          }
+        }
+      }
+    },
+    "expected": {
+      "calls": [
+        {
+          "method": "GET",
+          "path": "/proxy/network/integration/v1/sites"
+        }
+      ],
+      "answer": {
+        "error": "fixture_scope"
+      }
+    }
+  }
+]

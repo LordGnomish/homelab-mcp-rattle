@@ -1,0 +1,44 @@
+name: Metrics loopback comparator (not native Rattle)
+on:
+  pull_request:
+    branches: [main]
+    paths: ['research/metrics-provider-fixture/**', '.github/workflows/research-metrics-loopback-comparator.yml']
+  push:
+    branches: ['prototype-rattle-*', main]
+    paths: ['research/metrics-provider-fixture/**', '.github/workflows/research-metrics-loopback-comparator.yml']
+permissions:
+  contents: read
+jobs:
+  rust-comparator-not-native-rattle:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Compile synthetic boundary and Rust portability comparator
+        shell: bash
+        run: |
+          set -euo pipefail
+          src="$GITHUB_WORKSPACE/research/metrics-provider-fixture"
+          out="$RUNNER_TEMP/metrics-loopback-comparator"
+          mkdir -m700 "$out"
+          rustc --version --verbose
+          cc --version
+          cc -std=c11 -O2 -Wall -Wextra -Werror -pedantic -c "$src/provider.c" -o "$out/provider.o"
+          rustc --edition=2024 -D warnings "$src/src/main.rs" -C "link-arg=$out/provider.o" -o "$out/rust-comparator"
+          sha256sum "$src/src/main.rs" "$src/provider.c" "$src/provider_conformance.py" "$src/public-tool-contract.json" "$out/rust-comparator"
+      - name: Actual synthetic process tests inside private loopback-only namespace
+        shell: bash
+        run: |
+          set -euo pipefail
+          src="$GITHUB_WORKSPACE/research/metrics-provider-fixture"
+          out="$RUNNER_TEMP/metrics-loopback-comparator"
+          # Root only sets up namespace and drops back to the runner user prior to executing PR code.
+          sudo unshare --net -- /bin/sh -eu -c 'ip link set lo up; test "$(ip -o link show | wc -l)" -eq 1; exec runuser -u "$1" -- /usr/bin/env -i PATH=/usr/bin:/bin LANG=C /usr/bin/python3 -I "$2" "$3"' sh "$(id -un)" "$src/provider_conformance.py" "$out/rust-comparator" | tee "$out/conformance.json"
+          python3 -I - "$out/conformance.json" <<'PY'
+          import json,sys
+          with open(sys.argv[1]) as f:r=json.load(f)
+          if r!={'total':148,'pass':148,'provider_get_requests':112,'expected_provider_get_requests':112,'failures':[]}: raise SystemExit('HOLD: comparator conformance mismatch')
+          PY
+          echo 'Comparator only; hosted native Rattle compiler bundle unavailable; no native CI or proof claim.'
