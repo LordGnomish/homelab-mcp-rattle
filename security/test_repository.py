@@ -28,6 +28,10 @@ class RepositoryBoundary(unittest.TestCase):
         self.assertTrue(self.report(self.put('src/main.blood'))['violations'])
     def test_build_configuration_is_manifest(self):
         self.assertTrue(self.report(self.put('research/BUILD.bazel'))['violations'])
+    def test_only_the_lock_of_the_workflows_is_no_manifest(self):
+        self.assertFalse(self.report(self.put('.github/workflows/actions.lock'))['violations'])
+        for name in ('actions.lock','nested/.github/workflows/actions.lock','.github/workflows/other.lock'):
+            self.assertTrue(self.report(self.put(name))['violations'], name)
     def test_binary_or_secret_path_rejected(self):
         self.assertTrue(self.report(self.put('test.pem'))['violations'])
         self.assertTrue(self.report(self.put('data.txt',b'\0'))['violations'])

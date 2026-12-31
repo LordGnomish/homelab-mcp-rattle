@@ -1,0 +1,9 @@
+# These files decide whether a check is green. Each one changes in two steps: first an entry here says what it will become
+# and why, and the next pull request changes it. How it works stands at the top of gates/gates.py in LordGnomish/.github.
+files = [
+    ".github/workflows/public-source-quality.yml",
+    "security/check_coverage.py",
+    "security/check_repository.py",
+    "security/policy.json",
+    "security/semgrep.yml",
+]

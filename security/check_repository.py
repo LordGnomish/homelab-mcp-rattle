@@ -36,6 +36,8 @@ ECOSYSTEM_MANIFESTS = {
 }
 SCANNER_CONFIG_FILES = {'.gitleaks.toml', '.gitleaksignore', '.semgrepignore', '.grype.yaml', '.grype.yml', '.syft.yaml', '.syft.yml'}
 def manifest_ecosystem(p: PurePosixPath) -> str | None:
+    if p == PurePosixPath('.github/workflows/actions.lock'):
+        return None  # the actions of the workflows and no library: the shared check `workflows` asks GitHub about each line of it
     for ecosystem, names in ECOSYSTEM_MANIFESTS.items():
         if p.name in names:
             return ecosystem
