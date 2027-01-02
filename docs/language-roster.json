@@ -1,0 +1,121 @@
+{
+  "repository": "LordGnomish/homelab-mcp-rattle",
+  "base": "a3185c81490be835872afd89605980478d89ad7a",
+  "schema": 1,
+  "paths": [
+    {
+      "path": ".github/protected.toml",
+      "mode": "100644",
+      "class": "native",
+      "role": "not-program-source",
+      "reason": "Protected-branch configuration, not program source."
+    },
+    {
+      "path": ".github/workflows/actions.lock",
+      "mode": "100644",
+      "class": "native",
+      "role": "not-program-source",
+      "reason": "Actions lock/build file, not made from Rattle and not program source."
+    },
+    {
+      "path": ".github/workflows/gates.yml",
+      "mode": "100644",
+      "class": "native",
+      "role": "not-program-source",
+      "reason": "CI workflow definition, not program source."
+    },
+    {
+      "path": ".github/workflows/public-source-quality.yml",
+      "mode": "100644",
+      "class": "native",
+      "role": "not-program-source",
+      "reason": "CI workflow definition, not program source."
+    },
+    {
+      "path": "README.md",
+      "mode": "100644",
+      "class": "native",
+      "role": "not-program-source",
+      "reason": "Documentation."
+    },
+    {
+      "path": "docs/PUBLIC_QUALITY_GATES.md",
+      "mode": "100644",
+      "class": "native",
+      "role": "not-program-source",
+      "reason": "Documentation."
+    },
+    {
+      "path": "security/check_coverage.py",
+      "mode": "100644",
+      "class": "temporary-gap",
+      "role": "python-test-ci",
+      "reason": "CI helper; Python is allowed only for tests and CI."
+    },
+    {
+      "path": "security/check_repository.py",
+      "mode": "100644",
+      "class": "temporary-gap",
+      "role": "python-test-ci",
+      "reason": "CI helper; Python is allowed only for tests and CI."
+    },
+    {
+      "path": "security/policy.json",
+      "mode": "100644",
+      "class": "native",
+      "role": "not-program-source",
+      "reason": "Security policy configuration/data, not program source."
+    },
+    {
+      "path": "security/semgrep.yml",
+      "mode": "100644",
+      "class": "native",
+      "role": "not-program-source",
+      "reason": "Semgrep rule configuration, not program source."
+    },
+    {
+      "path": "security/test_archive_scope.py",
+      "mode": "100644",
+      "class": "temporary-gap",
+      "role": "python-test-ci",
+      "reason": "Test; Python is allowed only for tests and CI."
+    },
+    {
+      "path": "security/test_coverage.py",
+      "mode": "100644",
+      "class": "temporary-gap",
+      "role": "python-test-ci",
+      "reason": "Test; Python is allowed only for tests and CI."
+    },
+    {
+      "path": "security/test_coverage_adversarial.py",
+      "mode": "100644",
+      "class": "temporary-gap",
+      "role": "python-test-ci",
+      "reason": "Test; Python is allowed only for tests and CI."
+    },
+    {
+      "path": "security/test_repository.py",
+      "mode": "100644",
+      "class": "temporary-gap",
+      "role": "python-test-ci",
+      "reason": "Test; Python is allowed only for tests and CI."
+    }
+  ],
+  "counts": {
+    "class": {
+      "native": 8,
+      "generated": 0,
+      "temporary-gap": 6
+    },
+    "role": {
+      "rattle-source": 0,
+      "generated-from-rattle": 0,
+      "rust-test": 0,
+      "python-test-ci": 6,
+      "migration-debt": 0,
+      "temporary-rust-boundary": 0,
+      "not-program-source": 8
+    }
+  }
+}
