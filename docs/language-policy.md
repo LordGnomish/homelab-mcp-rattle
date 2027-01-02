@@ -23,10 +23,11 @@ Migration debt is not a test. Like Rust gaps, every migration-debt entry carries
 and `exit_date` — proposals only, marked `proposed` until the acting architect confirms them.
 
 ## 4. Upstream Rattle: research preview, not security audited
-Upstream Rattle is a research preview and is not security audited. By the owner's decision of
-2027-01-01 21:13 CET, this is not a blocker for this project: the team itself may use Rattle, and
-anyone else who uses it does so at their own risk. Language enforcement, release and any pilot stay
-separately gated — this section does not lower, waive or pre-approve any of them, nor any QA or
+Upstream Rattle is a research preview and is not security audited. The owner accepted this risk on
+2027-01-01 21:15 CET for the team's own use: the team itself may use Rattle, and
+anyone else who uses it does so at their own risk. Rattle's research-preview status does not categorically block research or
+development. Any actual pilot, artifact or release still needs separate authorization
+after QA, and language enforcement stays separately gated — this section does not lower, waive or pre-approve any of them, nor any QA or
 main-protection gate. This policy gives no guarantee to outside adopters.
 
 ## 5. Roster classes and roles
